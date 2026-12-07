@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard | Champions of the Future Academy Program</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://i.ytimg.com https://i1.ytimg.com https://i3.ytimg.com; script-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Alatsi&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/admin.css">
+</head>
+<body>
+  <!-- Login View -->
+  <section class="login-screen" id="admin-login-view">
+    <div class="login-card">
+      <img class="login-logo" src="assets/images/2026_F1ACAD_DYD_COTF_Lockup1_Hzn_White_Standard-2048x509.png" alt="Champions of the Future Academy">
+      <h1>Admin Control Center</h1>
+      <p>Sign in with your administrator credentials to manage entries, results, news, and site settings.</p>
+
+      <form id="admin-login-form" novalidate>
+        <div class="field">
+          <label for="login-email">Admin Email</label>
+          <input id="login-email" type="email" autocomplete="username" placeholder="admin@championskartingacademy.com" required>
+        </div>
+        <div class="field">
+          <label for="login-password">Password</label>
+          <input id="login-password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
+        </div>
+        <button type="submit" class="btn-primary full">Sign In to Dashboard</button>
+        <div class="msg-error" id="login-error" hidden></div>
+      </form>
+
+      <a class="back-site-link" href="index.html">← Return to Public Website</a>
+    </div>
+  </section>
+
+  <!-- Authenticated Dashboard Shell -->
+  <div class="admin-shell" id="admin-shell-view" hidden>
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <img src="assets/images/2026_F1ACAD_DYD_COTF_Lockup1_Hzn_White_Standard-2048x509.png" alt="COTFA">
+        <span>ADMIN PORTAL</span>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Admin Navigation">
+        <button type="button" class="side-tab active" data-tab="overview">Overview &amp; KPIs</button>
+        <button type="button" class="side-tab" data-tab="entries">Driver Entries</button>
+        <button type="button" class="side-tab" data-tab="media">Media Accreditation</button>
+        <button type="button" class="side-tab" data-tab="contact">Contact Inbox</button>
+        <button type="button" class="side-tab" data-tab="series">Series &amp; Top Bars</button>
+        <button type="button" class="side-tab" data-tab="results">Results &amp; Standings</button>
+        <button type="button" class="side-tab" data-tab="news">News &amp; Reports</button>
+        <button type="button" class="side-tab" data-tab="faq">FAQ Manager</button>
+        <button type="button" class="side-tab" data-tab="highlights">Videos &amp; Gallery</button>
+        <button type="button" class="side-tab" data-tab="settings">Site Settings &amp; Security</button>
+      </nav>
+
+      <div class="sidebar-user">
+        <strong id="admin-user-name">Administrator</strong>
+        <span id="admin-user-role">super_admin</span>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <h2 id="panel-heading">Overview &amp; Live KPIs</h2>
+          <span class="toast" id="admin-toast" hidden></span>
+        </div>
+        <div class="topbar-actions">
+          <a href="index.html" class="btn-outline" target="_blank" rel="noopener noreferrer">View Public Site ↗</a>
+          <button type="button" class="btn-danger" id="btn-logout">Sign Out</button>
+        </div>
+      </header>
+
+      <main class="panel-body">
+        <!-- 1. Overview -->
+        <section id="tab-overview" class="tab-panel">
+          <div class="kpi-grid" id="kpi-grid"></div>
+          <div class="two-col">
+            <div class="card">
+              <h3>Grid Capacity Status (By Series &amp; Class)</h3>
+              <div id="grid-capacity-bars" class="capacity-list"></div>
+            </div>
+            <div class="card">
+              <h3>Recent Admin Audit Log</h3>
+              <div id="audit-log-list" class="audit-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. Driver Entries -->
+        <section id="tab-entries" class="tab-panel" hidden>
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h3>Driver Championship Entries</h3>
+                <p>Inspect full driver/competitor/billing details, manage waitlist &amp; invoice status, or export CSV.</p>
+              </div>
+              <div class="toolbar">
+                <input type="search" id="filter-entries-q" placeholder="Search driver, ref, email...">
+                <select id="filter-entries-series">
+                  <option value="all">All Series</option>
+                  <option value="international">International Series</option>
+                  <option value="british">British Series</option>
+                  <option value="macau">Macau</option>
+                  <option value="dyd">Discover Your Drive</option>
+                </select>
+                <select id="filter-entries-status">
+                  <option value="all">All Statuses</option>
+                  <option value="pending">Pending</option>
+                  <option value="confirmed">Confirmed</option>
+                  <option value="waitlist">Waitlist</option>
+                  <option value="cancelled">Cancelled</option>
+                </select>
+                <button type="button" class="btn-outline" id="btn-export-entries">Export CSV</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="admin-table">
+                <thead>
+                  <tr>
+                    <th>Reference</th>
+                    <th>Driver</th>
+                    <th>Series / Class</th>
+                    <th>Billing &amp; Payment</th>
+                    <th>Entry Status</th>
+                    <th>Invoice Status</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="entries-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Entry Detail / Edit Modal-Like Inline Card -->
+          <div class="card" id="entry-detail-card" hidden>
+            <div class="card-head">
+              <h3 id="entry-detail-title">Entry Details</h3>
+              <button type="button" class="btn-outline" id="btn-close-entry-detail">Close</button>
+            </div>
+            <div id="entry-detail-info" class="detail-grid"></div>
+            <form id="entry-update-form" class="inline-form">
+              <input type="hidden" id="edit-entry-id">
+              <div class="field">
+                <label for="edit-entry-status">Entry Status</label>
+                <select id="edit-entry-status">
+                  <option value="pending">Pending</option>
+                  <option value="confirmed">Confirmed</option>
+                  <option value="waitlist">Waitlist</option>
+                  <option value="cancelled">Cancelled</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="edit-invoice-status">Invoice Status</label>
+                <select id="edit-invoice-status">
+                  <option value="not_sent">Not Sent</option>
+                  <option value="sent">Invoice Sent</option>
+                  <option value="deposit_paid">Deposit Paid</option>
+                  <option value="paid_full">Paid in Full</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="edit-invoice-number">Invoice Number</label>
+                <input id="edit-invoice-number" type="text" maxlength="60" placeholder="e.g. INV-2027-001">
+              </div>
+              <div class="field">
+                <label for="edit-driver-code">Driver Reference Code</label>
+                <input id="edit-driver-code" type="text" maxlength="32" placeholder="Returning Driver ID">
+              </div>
+              <div class="field full">
+                <label for="edit-entry-notes">Admin Notes</label>
+                <input id="edit-entry-notes" type="text" maxlength="500" placeholder="Internal notes">
+              </div>
+              <button type="submit" class="btn-primary">Save Entry Update</button>
+            </form>
+          </div>
+        </section>
+
+        <!-- 3. Media Accreditation -->
+        <section id="tab-media" class="tab-panel" hidden>
+          <div class="card">
+            <h3>Media &amp; Press Accreditation Requests</h3>
+            <div class="table-wrap">
+              <table class="admin-table">
+                <thead>
+                  <tr>
+                    <th>Ref</th>
+                    <th>Applicant &amp; Outlet</th>
+                    <th>Role</th>
+                    <th>Series</th>
+                    <th>Tabard #</th>
+                    <th>Status</th>
+                    <th>Save</th>
+                  </tr>
+                </thead>
+                <tbody id="media-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. Contact Inbox -->
+        <section id="tab-contact" class="tab-panel" hidden>
+          <div class="card">
+            <h3>Contact Form Inbox</h3>
+            <div class="table-wrap">
+              <table class="admin-table">
+                <thead>
+                  <tr>
+                    <th>Sender</th>
+                    <th>Topic</th>
+                    <th>Message</th>
+                    <th>Status</th>
+                    <th>Admin Note</th>
+                    <th>Save</th>
+                  </tr>
+                </thead>
+                <tbody id="contact-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. Series & Top Bars -->
+        <section id="tab-series" class="tab-panel" hidden>
+          <div id="series-cards-wrap" class="stack-cards"></div>
+        </section>
+
+        <!-- 6. Results & Standings -->
+        <section id="tab-results" class="tab-panel" hidden>
+          <div class="two-col">
+            <div class="card">
+              <h3>Add Race Result Row</h3>
+              <form id="result-add-form" class="stack-form">
+                <div class="field">
+                  <label for="res-class">Category</label>
+                  <select id="res-class">
+                    <option value="okn-senior">OK-N Senior</option>
+                    <option value="okn-junior">OK-N Junior</option>
+                    <option value="mini-60">Mini 60</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="res-pos">Position</label>
+                  <input id="res-pos" type="number" min="1" max="100" value="1" required>
+                </div>
+                <div class="field">
+                  <label for="res-driver">Driver Name</label>
+                  <input id="res-driver" type="text" maxlength="80" required>
+                </div>
+                <div class="field">
+                  <label for="res-round">Round / Event</label>
+                  <input id="res-round" type="text" maxlength="80" value="Round 5 — Franciacorta" required>
+                </div>
+                <div class="field">
+                  <label for="res-sat">Saturday Final</label>
+                  <input id="res-sat" type="text" maxlength="60" value="Finalist">
+                </div>
+                <div class="field">
+                  <label for="res-sun">Sunday Final</label>
+                  <input id="res-sun" type="text" maxlength="60" value="Finalist">
+                </div>
+                <button type="submit" class="btn-primary">Add Result Row</button>
+              </form>
+            </div>
+            <div class="card">
+              <h3>Published Standings</h3>
+              <div class="table-wrap">
+                <table class="admin-table">
+                  <thead>
+                    <tr><th>Class</th><th>Pos</th><th>Driver</th><th>Sat / Sun</th><th>Action</th></tr>
+                  </thead>
+                  <tbody id="results-admin-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7. News & Reports -->
+        <section id="tab-news" class="tab-panel" hidden>
+          <div class="two-col">
+            <div class="card">
+              <h3>Publish News / Race Report</h3>
+              <form id="news-add-form" class="stack-form">
+                <div class="field">
+                  <label for="news-title">Headline</label>
+                  <input id="news-title" type="text" maxlength="160" required>
+                </div>
+                <div class="field">
+                  <label for="news-cat">Category Badge</label>
+                  <input id="news-cat" type="text" maxlength="40" value="Race Report" required>
+                </div>
+                <div class="field">
+                  <label for="news-date">Display Date</label>
+                  <input id="news-date" type="text" maxlength="40" value="December 2026" required>
+                </div>
+                <div class="field">
+                  <label for="news-img">Local Image Path</label>
+                  <input id="news-img" type="text" maxlength="200" value="assets/images/COTFA-FRANCIACORTA-05247-768x512.jpg" required>
+                </div>
+                <div class="field">
+                  <label for="news-excerpt">Short Carousel Excerpt</label>
+                  <textarea id="news-excerpt" rows="2" maxlength="280" required></textarea>
+                </div>
+                <div class="field">
+                  <label for="news-body">Full Article Body</label>
+                  <textarea id="news-body" rows="4" maxlength="2500" required></textarea>
+                </div>
+                <button type="submit" class="btn-primary">Publish Article</button>
+              </form>
+            </div>
+            <div class="card">
+              <h3>Published Articles</h3>
+              <div id="news-admin-list" class="stack-cards"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 8. FAQ Manager -->
+        <section id="tab-faq" class="tab-panel" hidden>
+          <div class="two-col">
+            <div class="card">
+              <h3>Add FAQ Item</h3>
+              <form id="faq-add-form" class="stack-form">
+                <div class="field">
+                  <label for="faq-q">Question</label>
+                  <input id="faq-q" type="text" maxlength="160" required>
+                </div>
+                <div class="field">
+                  <label for="faq-a">Answer</label>
+                  <textarea id="faq-a" rows="4" maxlength="1200" required></textarea>
+                </div>
+                <button type="submit" class="btn-primary">Add FAQ</button>
+              </form>
+            </div>
+            <div class="card">
+              <h3>Current FAQs</h3>
+              <div id="faq-admin-list" class="stack-cards"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 9. Videos & Gallery -->
+        <section id="tab-highlights" class="tab-panel" hidden>
+          <div class="two-col">
+            <div class="card">
+              <h3>Add YouTube Highlight</h3>
+              <form id="video-add-form" class="stack-form">
+                <div class="field">
+                  <label for="vid-id">YouTube Video ID (11 chars)</label>
+                  <input id="vid-id" type="text" maxlength="11" placeholder="e.g. 6b5czKeEiAg" required>
+                </div>
+                <div class="field">
+                  <label for="vid-class">Class Tag</label>
+                  <input id="vid-class" type="text" maxlength="40" value="OK-N Senior" required>
+                </div>
+                <div class="field">
+                  <label for="vid-title">Highlight Title</label>
+                  <input id="vid-title" type="text" maxlength="120" required>
+                </div>
+                <div class="field">
+                  <label for="vid-summary">Short Summary</label>
+                  <textarea id="vid-summary" rows="2" maxlength="300" required></textarea>
+                </div>
+                <button type="submit" class="btn-primary">Add Highlight Video</button>
+              </form>
+            </div>
+            <div class="card">
+              <h3>Active Videos &amp; Gallery Controls</h3>
+              <div id="video-admin-list" class="stack-cards"></div>
+              <p class="muted-note" id="gallery-admin-summary" style="margin-top: 16px;"></p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 10. Site Settings & Security -->
+        <section id="tab-settings" class="tab-panel" hidden>
+          <div class="two-col">
+            <div class="card">
+              <h3>Global Site &amp; Live Timing Settings</h3>
+              <form id="settings-save-form" class="stack-form">
+                <div class="field">
+                  <label for="set-utility">Top Utility Bar Announcement</label>
+                  <input id="set-utility" type="text" maxlength="200" required>
+                </div>
+                <div class="field">
+                  <label for="set-timing-status">Live Timing Status</label>
+                  <input id="set-timing-status" type="text" maxlength="60" required>
+                </div>
+                <div class="field">
+                  <label for="set-timing-msg">Live Timing Banner Message</label>
+                  <input id="set-timing-msg" type="text" maxlength="240" required>
+                </div>
+                <div class="field">
+                  <label for="set-phone">Official Telephone / WhatsApp</label>
+                  <input id="set-phone" type="text" maxlength="40" required>
+                </div>
+                <div class="field">
+                  <label for="set-email">Official Contact Email</label>
+                  <input id="set-email" type="email" maxlength="120" required>
+                </div>
+                <div class="field">
+                  <label for="set-broadcast">Broadcast Coverage Description</label>
+                  <textarea id="set-broadcast" rows="3" maxlength="400" required></textarea>
+                </div>
+                <button type="submit" class="btn-primary">Save Site Settings</button>
+              </form>
+            </div>
+
+            <div class="card">
+              <h3>Admin Security — Change Password</h3>
+              <form id="password-change-form" class="stack-form">
+                <div class="field">
+                  <label for="pw-current">Current Password</label>
+                  <input id="pw-current" type="password" autocomplete="current-password" required>
+                </div>
+                <div class="field">
+                  <label for="pw-new">New Password (Min 12 characters)</label>
+                  <input id="pw-new" type="password" minlength="12" autocomplete="new-password" required>
+                </div>
+                <button type="submit" class="btn-primary">Update Password</button>
+              </form>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/admin.js" defer></script>
+</body>
+</html>
+

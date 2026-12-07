@@ -1,0 +1,1266 @@
+(() => {
+  'use strict';
+
+  /* ========================================================================
+     1. Navigation: Mobile Drawer & Dropdown Accessibility
+     ======================================================================== */
+  const menuToggle = document.querySelector('.menu-toggle');
+  const mobileDrawer = document.getElementById('mobile-nav-drawer');
+
+  if (menuToggle && mobileDrawer) {
+    menuToggle.addEventListener('click', () => {
+      const isOpen = menuToggle.getAttribute('aria-expanded') === 'true';
+      menuToggle.setAttribute('aria-expanded', String(!isOpen));
+      mobileDrawer.hidden = isOpen;
+    });
+
+    document.querySelectorAll('.mobile-sub-toggle').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const expanded = btn.getAttribute('aria-expanded') === 'true';
+        const subList = btn.nextElementSibling;
+        btn.setAttribute('aria-expanded', String(!expanded));
+        if (subList) {
+          subList.hidden = expanded;
+        }
+      });
+    });
+
+    mobileDrawer.querySelectorAll('a[href^="#"]').forEach((link) => {
+      link.addEventListener('click', () => {
+        menuToggle.setAttribute('aria-expanded', 'false');
+        mobileDrawer.hidden = true;
+      });
+    });
+  }
+
+  document.querySelectorAll('.nav-dropdown-trigger').forEach((trigger) => {
+    trigger.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const parent = trigger.closest('.has-dropdown');
+      if (!parent) return;
+      const isOpen = parent.classList.toggle('is-open');
+      trigger.setAttribute('aria-expanded', String(isOpen));
+    });
+  });
+
+  document.addEventListener('click', (event) => {
+    document.querySelectorAll('.has-dropdown.is-open').forEach((item) => {
+      if (!item.contains(event.target)) {
+        item.classList.remove('is-open');
+        const trigger = item.querySelector('.nav-dropdown-trigger');
+        if (trigger) trigger.setAttribute('aria-expanded', 'false');
+      }
+    });
+  });
+
+  /* ========================================================================
+     2. News Carousel
+     ======================================================================== */
+  const viewport = document.getElementById('news-viewport');
+  const track = document.getElementById('news-track');
+  const prevBtn = document.getElementById('news-prev');
+  const nextBtn = document.getElementById('news-next');
+  const dotsContainer = document.getElementById('news-dots');
+
+  if (viewport && track && prevBtn && nextBtn && dotsContainer) {
+    const cards = Array.from(track.querySelectorAll('.news-card'));
+    let currentIndex = 0;
+
+    function getVisibleCount() {
+      if (window.innerWidth <= 767) return 1;
+      if (window.innerWidth <= 1080) return 2;
+      return 3;
+    }
+
+    function getMaxIndex() {
+      return Math.max(0, cards.length - getVisibleCount());
+    }
+
+    function renderDots() {
+      const totalPages = getMaxIndex() + 1;
+      dotsContainer.replaceChildren();
+      for (let i = 0; i < totalPages; i += 1) {
+        const dot = document.createElement('button');
+        dot.type = 'button';
+        dot.className = i === currentIndex ? 'slider-dot active' : 'slider-dot';
+        dot.setAttribute('role', 'tab');
+        dot.setAttribute('aria-label', `Go to slide ${i + 1}`);
+        dot.setAttribute('aria-selected', String(i === currentIndex));
+        dot.addEventListener('click', () => goTo(i));
+        dotsContainer.appendChild(dot);
+      }
+    }
+
+    function updateSlider() {
+      const maxIdx = getMaxIndex();
+      if (currentIndex > maxIdx) currentIndex = maxIdx;
+      if (currentIndex < 0) currentIndex = 0;
+
+      const cardWidth = cards[0] ? cards[0].getBoundingClientRect().width : 0;
+      const gap = 22;
+      const offset = currentIndex * (cardWidth + gap);
+      track.style.transform = `translate3d(-${offset}px, 0, 0)`;
+
+      prevBtn.disabled = currentIndex === 0;
+      nextBtn.disabled = currentIndex >= maxIdx;
+
+      const dots = dotsContainer.querySelectorAll('.slider-dot');
+      if (dots.length !== maxIdx + 1) {
+        renderDots();
+      } else {
+        dots.forEach((dot, idx) => {
+          const active = idx === currentIndex;
+          dot.classList.toggle('active', active);
+          dot.setAttribute('aria-selected', String(active));
+        });
+      }
+    }
+
+    function goTo(index) {
+      currentIndex = Math.max(0, Math.min(index, getMaxIndex()));
+      updateSlider();
+    }
+
+    prevBtn.addEventListener('click', () => goTo(currentIndex - 1));
+    nextBtn.addEventListener('click', () => goTo(currentIndex + 1));
+
+    viewport.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        goTo(currentIndex - 1);
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        goTo(currentIndex + 1);
+      }
+    });
+
+    let touchStartX = null;
+    viewport.addEventListener(
+      'touchstart',
+      (event) => {
+        touchStartX = event.touches[0].clientX;
+      },
+      { passive: true }
+    );
+    viewport.addEventListener(
+      'touchend',
+      (event) => {
+        if (touchStartX === null) return;
+        const delta = event.changedTouches[0].clientX - touchStartX;
+        touchStartX = null;
+        if (Math.abs(delta) > 45) {
+          goTo(delta < 0 ? currentIndex + 1 : currentIndex - 1);
+        }
+      },
+      { passive: true }
+    );
+
+    window.addEventListener('resize', updateSlider);
+    renderDots();
+    updateSlider();
+  }
+
+  /* ========================================================================
+     3. FAQ Accordion
+     ======================================================================== */
+  document.querySelectorAll('.faq-trigger').forEach((trigger) => {
+    trigger.addEventListener('click', () => {
+      const expanded = trigger.getAttribute('aria-expanded') === 'true';
+      const panelId = trigger.getAttribute('aria-controls');
+      const panel = panelId ? document.getElementById(panelId) : null;
+      trigger.setAttribute('aria-expanded', String(!expanded));
+      if (panel) {
+        panel.hidden = expanded;
+      }
+    });
+  });
+
+  /* ========================================================================
+     4. Gallery Filter Tabs & Compact 15-Photo Initial View
+     ======================================================================== */
+  const INITIAL_VISIBLE = 15;
+  const galleryItemsAll = Array.from(document.querySelectorAll('#photo-gallery .gallery-item'));
+  const filterTabs = Array.from(document.querySelectorAll('.filter-tab'));
+  const galleryToggleBtn = document.getElementById('gallery-toggle-btn');
+
+  let currentFilter = 'all';
+  let galleryExpanded = false;
+
+  function applyGalleryView() {
+    let matchingCount = 0;
+
+    galleryItemsAll.forEach((item) => {
+      const cat = item.dataset.category || 'all';
+      const matches = currentFilter === 'all' || cat === currentFilter;
+
+      item.classList.toggle('is-filtered-out', !matches);
+      if (matches) {
+        matchingCount += 1;
+        const hideForLimit = !galleryExpanded && matchingCount > INITIAL_VISIBLE;
+        item.classList.toggle('is-hidden-limit', hideForLimit);
+      } else {
+        item.classList.remove('is-hidden-limit');
+      }
+    });
+
+    if (galleryToggleBtn) {
+      if (matchingCount <= INITIAL_VISIBLE) {
+        galleryToggleBtn.hidden = true;
+      } else {
+        galleryToggleBtn.hidden = false;
+        galleryToggleBtn.textContent = galleryExpanded
+          ? 'Show Fewer Photos'
+          : `Show All ${matchingCount} Photos`;
+      }
+    }
+  }
+
+  filterTabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      currentFilter = tab.dataset.filter || 'all';
+      filterTabs.forEach((t) => {
+        const isActive = t === tab;
+        t.classList.toggle('active', isActive);
+        t.setAttribute('aria-selected', String(isActive));
+      });
+      applyGalleryView();
+    });
+  });
+
+  if (galleryToggleBtn) {
+    galleryToggleBtn.addEventListener('click', () => {
+      galleryExpanded = !galleryExpanded;
+      applyGalleryView();
+    });
+  }
+
+  if (galleryItemsAll.length) {
+    applyGalleryView();
+  }
+
+  /* ========================================================================
+     5. Unified Modal: Gallery Lightbox, Video Player & Internal Article Reader
+     ======================================================================== */
+  const modal = document.getElementById('media-modal');
+  const modalStage = document.getElementById('modal-stage');
+  const modalCaptionBar = document.getElementById('modal-caption-bar');
+  const modalTitle = document.getElementById('modal-title');
+  const modalCaption = document.getElementById('modal-caption');
+  const modalCounter = document.getElementById('modal-counter');
+  const modalClose = document.getElementById('modal-close');
+  const modalPrev = document.getElementById('modal-prev');
+  const modalNext = document.getElementById('modal-next');
+
+  let activeMode = null;
+  let activeGalleryList = [];
+  let activeGalleryIndex = 0;
+  let lastFocusedElement = null;
+
+  function getFilteredGalleryButtons() {
+    return galleryItemsAll
+      .filter((item) => !item.classList.contains('is-filtered-out'))
+      .map((item) => item.querySelector('.gallery-thumb'))
+      .filter(Boolean);
+  }
+
+  function buildGalleryData(btn) {
+    const img = btn.querySelector('img');
+    return {
+      src: btn.dataset.fullSrc || (img ? img.getAttribute('src') : ''),
+      alt: img ? img.getAttribute('alt') || '' : '',
+      title: btn.dataset.title || '',
+      caption: btn.dataset.caption || '',
+    };
+  }
+
+  function showGallerySlide(index) {
+    if (!activeGalleryList.length) return;
+    activeGalleryIndex = (index + activeGalleryList.length) % activeGalleryList.length;
+    const item = activeGalleryList[activeGalleryIndex];
+
+    const img = document.createElement('img');
+    img.src = item.src;
+    img.alt = item.alt;
+
+    modalStage.replaceChildren(img);
+    modalCaptionBar.hidden = false;
+    modalTitle.textContent = item.title;
+    modalCaption.textContent = item.caption;
+    modalCounter.textContent = `${activeGalleryIndex + 1} / ${activeGalleryList.length}`;
+    modalPrev.hidden = false;
+    modalNext.hidden = false;
+  }
+
+  function openGallery(clickedBtn) {
+    const buttons = getFilteredGalleryButtons();
+    activeGalleryList = buttons.map(buildGalleryData);
+    const startIdx = Math.max(0, buttons.indexOf(clickedBtn));
+
+    activeMode = 'gallery';
+    lastFocusedElement = clickedBtn;
+    showGallerySlide(startIdx);
+    modal.hidden = false;
+    document.body.style.overflow = 'hidden';
+    modalClose.focus();
+  }
+
+  function openVideo(videoId, title, desc, opener) {
+    if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return;
+    activeMode = 'video';
+    lastFocusedElement = opener || null;
+
+    const iframe = document.createElement('iframe');
+    iframe.className = 'modal-video-frame';
+    iframe.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?autoplay=1&rel=0`;
+    iframe.title = title;
+    iframe.setAttribute(
+      'allow',
+      'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture'
+    );
+    iframe.setAttribute('allowfullscreen', '');
+
+    modalStage.replaceChildren(iframe);
+    modalCaptionBar.hidden = false;
+    modalTitle.textContent = title;
+    modalCaption.textContent = desc;
+    modalCounter.textContent = 'Video Highlight';
+    modalPrev.hidden = true;
+    modalNext.hidden = true;
+    modal.hidden = false;
+    document.body.style.overflow = 'hidden';
+    modalClose.focus();
+  }
+
+  function openArticle(btn) {
+    const title = btn.dataset.articleTitle || 'Race Report';
+    const date = btn.dataset.articleDate || '';
+    const cat = btn.dataset.articleCat || 'News';
+    const imgSrc = btn.dataset.articleImg || '';
+    const bodyText = btn.dataset.articleBody || '';
+    const internalCta = btn.dataset.articleCta || '';
+    const internalLabel = btn.dataset.articleCtaLabel || 'Explore →';
+
+    activeMode = 'article';
+    lastFocusedElement = btn;
+
+    const card = document.createElement('article');
+    card.className = 'modal-article-card';
+
+    if (imgSrc) {
+      const img = document.createElement('img');
+      img.src = imgSrc;
+      img.alt = title;
+      card.appendChild(img);
+    }
+
+    const body = document.createElement('div');
+    body.className = 'modal-article-body';
+
+    const meta = document.createElement('div');
+    meta.className = 'modal-article-meta';
+    meta.textContent = date ? `${cat} • ${date}` : cat;
+    body.appendChild(meta);
+
+    const h3 = document.createElement('h3');
+    h3.textContent = title;
+    body.appendChild(h3);
+
+    const p = document.createElement('p');
+    p.textContent = bodyText;
+    body.appendChild(p);
+
+    const allowedInternalPages = [
+      'results.html',
+      'series.html',
+      'series.html#international',
+      'series.html#british',
+      'series.html#macau',
+      'register.html',
+      'register.html?series=macau',
+      'register.html?series=british',
+      'regulations.html',
+    ];
+    if (allowedInternalPages.includes(internalCta)) {
+      const link = document.createElement('a');
+      link.className = 'modal-article-link';
+      link.href = internalCta;
+      link.textContent = internalLabel;
+      body.appendChild(link);
+    }
+
+    card.appendChild(body);
+    modalStage.replaceChildren(card);
+    modalCaptionBar.hidden = true;
+    modalCounter.textContent = cat;
+    modalPrev.hidden = true;
+    modalNext.hidden = true;
+    modal.hidden = false;
+    document.body.style.overflow = 'hidden';
+    modalClose.focus();
+  }
+
+  function closeModal() {
+    if (!modal || modal.hidden) return;
+    modal.hidden = true;
+    modalStage.replaceChildren();
+    document.body.style.overflow = '';
+    activeMode = null;
+    if (lastFocusedElement && typeof lastFocusedElement.focus === 'function') {
+      lastFocusedElement.focus();
+    }
+  }
+
+  galleryItemsAll.forEach((item) => {
+    const btn = item.querySelector('.gallery-thumb');
+    if (btn) {
+      btn.addEventListener('click', () => openGallery(btn));
+    }
+  });
+
+  document.querySelectorAll('.video-thumb-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const videoId = btn.dataset.videoId || '';
+      const title = btn.dataset.videoTitle || 'Race Highlights';
+      const desc = btn.dataset.videoDesc || '';
+      openVideo(videoId, title, desc, btn);
+    });
+  });
+
+  document.querySelectorAll('.read-more-btn').forEach((btn) => {
+    btn.addEventListener('click', () => openArticle(btn));
+  });
+
+  if (modalClose && modalPrev && modalNext && modal) {
+    modalClose.addEventListener('click', closeModal);
+    modalPrev.addEventListener('click', () => {
+      if (activeMode === 'gallery') showGallerySlide(activeGalleryIndex - 1);
+    });
+    modalNext.addEventListener('click', () => {
+      if (activeMode === 'gallery') showGallerySlide(activeGalleryIndex + 1);
+    });
+
+    modal.addEventListener('click', (event) => {
+      if (event.target === modal) {
+        closeModal();
+      }
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (modal.hidden) return;
+      if (event.key === 'Escape') {
+        closeModal();
+      } else if (activeMode === 'gallery' && event.key === 'ArrowLeft') {
+        showGallerySlide(activeGalleryIndex - 1);
+      } else if (activeMode === 'gallery' && event.key === 'ArrowRight') {
+        showGallerySlide(activeGalleryIndex + 1);
+      }
+    });
+  }
+
+  /* ========================================================================
+     6. Results Page Category Tabs
+     ======================================================================== */
+  const resultsTabs = Array.from(document.querySelectorAll('[data-results-tab]'));
+  const resultsRows = Array.from(document.querySelectorAll('#results-tbody tr'));
+  if (resultsTabs.length && resultsRows.length) {
+    resultsTabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const selected = tab.dataset.resultsTab;
+        resultsTabs.forEach((t) => {
+          const active = t === tab;
+          t.classList.toggle('active', active);
+          t.setAttribute('aria-selected', String(active));
+        });
+        resultsRows.forEach((row) => {
+          row.hidden = row.dataset.class !== selected;
+        });
+      });
+    });
+  }
+
+  /* ========================================================================
+     7. Registration & Contact Portals (Validated Client-Side Submissions)
+     ======================================================================== */
+  const regTabs = Array.from(document.querySelectorAll('[data-reg-tab]'));
+  const regPanelDriver = document.getElementById('reg-panel-driver');
+  const regPanelMedia = document.getElementById('reg-panel-media');
+  const regSeriesSelect = document.getElementById('reg-series');
+  const medSeriesSelect = document.getElementById('med-series');
+
+  function switchRegTab(tabName) {
+    regTabs.forEach((t) => {
+      const isActive = t.dataset.regTab === tabName;
+      t.classList.toggle('active', isActive);
+      t.setAttribute('aria-selected', String(isActive));
+    });
+    if (regPanelDriver && regPanelMedia) {
+      regPanelDriver.hidden = tabName !== 'driver';
+      regPanelMedia.hidden = tabName !== 'media';
+    }
+  }
+
+  if (regTabs.length) {
+    regTabs.forEach((tab) => {
+      tab.addEventListener('click', () => switchRegTab(tab.dataset.regTab));
+    });
+
+    const params = new URLSearchParams(window.location.search);
+    const tabParam = params.get('tab');
+    const seriesParam = params.get('series');
+
+    if (tabParam === 'media') {
+      switchRegTab('media');
+      if (medSeriesSelect && (seriesParam === 'cotfa' || seriesParam === 'cotfa-uk')) {
+        medSeriesSelect.value = seriesParam;
+      }
+    } else if (regSeriesSelect && ['international', 'british', 'macau', 'dyd'].includes(seriesParam || '')) {
+      regSeriesSelect.value = seriesParam;
+    }
+  }
+
+  function showReceipt(container, headingText, lines) {
+    container.replaceChildren();
+    const h3 = document.createElement('h3');
+    h3.textContent = headingText;
+    container.appendChild(h3);
+    lines.forEach((line) => {
+      const p = document.createElement('p');
+      p.textContent = line;
+      container.appendChild(p);
+    });
+    container.hidden = false;
+  }
+
+  function isValidEmail(email) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  }
+
+  const COUNTRIES = [
+    'United Kingdom', 'Switzerland', 'Italy', 'Spain', 'Portugal', 'France',
+    'Germany', 'Netherlands', 'Belgium', 'Austria', 'Sweden', 'Norway',
+    'Denmark', 'Finland', 'Poland', 'Czech Republic', 'Hungary', 'Greece',
+    'United Arab Emirates', 'Qatar', 'Bahrain', 'Saudi Arabia', 'Macau',
+    'Hong Kong', 'Singapore', 'Malaysia', 'Thailand', 'Japan', 'China',
+    'India', 'Australia', 'New Zealand', 'United States', 'Canada',
+    'Brazil', 'Mexico', 'Argentina', 'South Africa', 'Other',
+  ];
+
+  const SERIES_CONFIG = {
+    international: {
+      pageTitle: 'Champions of the Future Academy Program 2027',
+      pageSubtitle: 'Pre-registration for the 5 rounds of the 2027 International Series (Mini 60, OK-N Junior, OK-N Senior).',
+      noticeTitle: '2027 International Series — Pre-Registration Rules',
+      noticeText: 'Limited to 36 drivers per class (waitlist if full). Whole-series registration closes 31 January 2027 at 23:59 CET. Drivers entering all 5 rounds in advance receive a free standard COTFA Freem race suit. Non-refundable 1,000 EUR deposit is deducted from Round 5.',
+      scopeText: 'Includes entry into the 5 rounds of the 2027 International Series, complete chassis, practice and race slick tyres, trolley, and awning space. First 3 rounds are invoiced after deposit; final 2 rounds are invoiced together.',
+      limitLabel: '36 drivers per class',
+      currency: 'EUR',
+      deposit: 1000,
+      showPlan: true,
+      licenseTypes: ['Grade G', 'Grade F', 'Grade E', 'National (Mini only)'],
+      fees: {
+        'Mini 60': { advance: 19750, round: 20000, label: '5-Round Season Package (Mini 60)' },
+        'OK-N Junior': { advance: 24750, round: 25000, label: '5-Round Season Package (OK-N Junior)' },
+        'OK-N Senior': { advance: 24750, round: 25000, label: '5-Round Season Package (OK-N Senior)' },
+      },
+      discountRate: 0,
+      capacityWarningClass: '',
+    },
+    british: {
+      pageTitle: 'Champions of the Future Academy Program UK 2027',
+      pageSubtitle: 'Pre-registration for the 3 rounds of the 2027 British Championship (COTFA UK).',
+      noticeTitle: '2027 British Series — Pre-Registration Rules',
+      noticeText: 'Limited to 36 drivers per class (waitlist if full). Whole-series registration closes 31 January 2027 at 23:59 CET. Drivers entering all 3 UK events in advance receive a free standard COTFA Freem race suit. Non-refundable 1,000 GBP deposit is deducted from Round 3.',
+      scopeText: 'Includes entry into the 3 rounds of the 2027 British Series, complete chassis, practice and race tyres, trolley, and awning space. Per-round cost: Mini 60 (2,900 GBP), OK-N Junior/Senior (3,400 GBP).',
+      limitLabel: '36 drivers per class',
+      currency: 'GBP',
+      deposit: 1000,
+      showPlan: false,
+      licenseTypes: [
+        'Grade G',
+        'Grade F',
+        'Grade E',
+        'National License - Issued by Motorsport UK',
+        'National License - Not issued by Motorsport UK',
+      ],
+      fees: {
+        'Mini 60': { advance: 8700, round: 2900, label: '3-Round UK Season (2,900 GBP / round)' },
+        'OK-N Junior': { advance: 10200, round: 3400, label: '3-Round UK Season (3,400 GBP / round)' },
+        'OK-N Senior': { advance: 10200, round: 3400, label: '3-Round UK Season (3,400 GBP / round)' },
+      },
+      discountRate: 0,
+      capacityWarningClass: '',
+    },
+    macau: {
+      pageTitle: 'Champions of the Future Academy Program Macau 2027',
+      pageSubtitle: '15–17 January 2027 • Macau Coloane Karting Circuit Season Opener.',
+      noticeTitle: 'Macau Coloane 2027 — Grid Capacity & Invoice Notice',
+      noticeText: '24 places available per class. Entries are confirmed upon receipt of invoice payment within 3 days of issue. If a class reaches capacity, new applicants are placed on the priority waiting list and contacted immediately.',
+      scopeText: 'Payment covers the official Macau event entry fee and includes complete chassis, 3 sets of slick tyres, trolley, and awning space per sporting regulations.',
+      limitLabel: '24 drivers per class',
+      currency: 'EUR',
+      deposit: 0,
+      showPlan: false,
+      licenseTypes: ['Grade G', 'Grade F', 'Grade E', 'National'],
+      fees: {
+        'Mini 60': { advance: 3500, round: 3500, label: 'Macau Event Entry & Material Package' },
+        'OK-N Junior': { advance: 4200, round: 4200, label: 'Macau Event Entry & Material Package' },
+        'OK-N Senior': { advance: 4200, round: 4200, label: 'Macau Event Entry & Material Package' },
+      },
+      discountRate: 0,
+      capacityWarningClass: 'Mini 60',
+    },
+    dyd: {
+      pageTitle: 'F1 Academy Discover Your Drive Selection 2027',
+      pageSubtitle: 'Selection entry for talented drivers applying to represent F1 Academy Discover Your Drive.',
+      noticeTitle: 'Discover Your Drive — 30% Entry Discount Pathway',
+      noticeText: '3 selected drivers per category receive a 30% discount on entry fees and official representation support, with senior standouts eligible for an F1 Academy test opportunity.',
+      scopeText: 'Includes full Academy race weekend package (chassis, daily engine lottery, tyres, fuel, awning space, trolley, and Formula Medicine workshops) with 30% selection discount applied upon confirmation.',
+      limitLabel: '3 selected per class',
+      currency: 'EUR',
+      deposit: 1000,
+      showPlan: true,
+      licenseTypes: ['Grade G', 'Grade F', 'Grade E', 'National (Mini only)'],
+      fees: {
+        'Mini 60': { advance: 19750, round: 20000, label: 'Season Package before 30% DYD Discount' },
+        'OK-N Junior': { advance: 24750, round: 25000, label: 'Season Package before 30% DYD Discount' },
+        'OK-N Senior': { advance: 24750, round: 25000, label: 'Season Package before 30% DYD Discount' },
+      },
+      discountRate: 0.3,
+      capacityWarningClass: '',
+    },
+  };
+
+  function populateCountrySelects() {
+    document.querySelectorAll('.country-select').forEach((select) => {
+      select.replaceChildren();
+      const placeholder = document.createElement('option');
+      placeholder.value = '';
+      placeholder.textContent = '-- Select country --';
+      select.appendChild(placeholder);
+
+      COUNTRIES.forEach((country) => {
+        const opt = document.createElement('option');
+        opt.value = country;
+        opt.textContent = country;
+        select.appendChild(opt);
+      });
+    });
+  }
+
+  const driverForm = document.getElementById('driver-register-form');
+  if (driverForm && regSeriesSelect) {
+    populateCountrySelects();
+
+    // Re-apply URL query selection cleanly after DOM setup
+    const urlParams = new URLSearchParams(window.location.search);
+    const seriesQuery = urlParams.get('series');
+    if (seriesQuery && SERIES_CONFIG[seriesQuery]) {
+      regSeriesSelect.value = seriesQuery;
+    }
+
+    const categorySelect = document.getElementById('reg-category');
+    const planWrap = document.getElementById('reg-plan-wrap');
+    const planSelect = document.getElementById('reg-payment-plan');
+    const licenseTypeSelect = document.getElementById('reg-license-type');
+    const capacityAlert = document.getElementById('class-capacity-alert');
+
+    const pageTitleEl = document.getElementById('reg-page-title');
+    const pageSubEl = document.getElementById('reg-page-subtitle');
+    const noticeTitleEl = document.getElementById('series-notice-title');
+    const noticeTextEl = document.getElementById('series-notice-text');
+    const scopeTextEl = document.getElementById('scope-supply-text');
+
+    const feeDepositEl = document.getElementById('fee-deposit-val');
+    const feePkgLabelEl = document.getElementById('fee-package-label');
+    const feePkgValEl = document.getElementById('fee-package-val');
+    const feeDiscountRow = document.getElementById('fee-discount-row');
+    const feeDiscountVal = document.getElementById('fee-discount-val');
+    const feeTotalEl = document.getElementById('fee-total-val');
+
+    const sideSeriesEl = document.getElementById('side-series');
+    const sideClassEl = document.getElementById('side-class');
+    const sideDepositEl = document.getElementById('side-deposit');
+    const sideLimitEl = document.getElementById('side-limit');
+
+    const step1El = document.getElementById('reg-step-1');
+    const step2El = document.getElementById('reg-step-2');
+    const reviewGridEl = document.getElementById('review-summary-grid');
+    const btnReview = document.getElementById('btn-review-entry');
+    const btnEdit = document.getElementById('btn-edit-entry');
+    const errBox = document.getElementById('driver-form-error');
+    const receiptBox = document.getElementById('driver-form-receipt');
+
+    function formatMoney(num, curr) {
+      return `${num.toLocaleString('en-GB')} ${curr}`;
+    }
+
+    function updateSeriesUI() {
+      const key = regSeriesSelect.value;
+      const cfg = SERIES_CONFIG[key] || SERIES_CONFIG.international;
+      const selectedClass = categorySelect.value;
+      const plan = planSelect ? planSelect.value : 'advance';
+
+      if (pageTitleEl) pageTitleEl.textContent = cfg.pageTitle;
+      if (pageSubEl) pageSubEl.textContent = cfg.pageSubtitle;
+      if (noticeTitleEl) noticeTitleEl.textContent = cfg.noticeTitle;
+      if (noticeTextEl) noticeTextEl.textContent = cfg.noticeText;
+      if (scopeTextEl) scopeTextEl.textContent = cfg.scopeText;
+      if (planWrap) planWrap.hidden = !cfg.showPlan;
+
+      // Update license options
+      const prevLic = licenseTypeSelect.value;
+      licenseTypeSelect.replaceChildren();
+      const licPlaceholder = document.createElement('option');
+      licPlaceholder.value = '';
+      licPlaceholder.textContent = '-- Select license type --';
+      licenseTypeSelect.appendChild(licPlaceholder);
+      cfg.licenseTypes.forEach((lt) => {
+        const opt = document.createElement('option');
+        opt.value = lt;
+        opt.textContent = lt;
+        licenseTypeSelect.appendChild(opt);
+      });
+      if (cfg.licenseTypes.includes(prevLic)) {
+        licenseTypeSelect.value = prevLic;
+      }
+
+      // Capacity notice for Macau Mini 60
+      if (capacityAlert) {
+        if (cfg.capacityWarningClass && selectedClass === cfg.capacityWarningClass) {
+          capacityAlert.textContent = 'High demand notice: Mini 60 places at Macau are currently waitlisted—your submission reserves a priority waitlist spot.';
+          capacityAlert.hidden = false;
+        } else {
+          capacityAlert.hidden = true;
+        }
+      }
+
+      // Sidebar & Fee Calculation
+      if (sideSeriesEl) sideSeriesEl.textContent = regSeriesSelect.options[regSeriesSelect.selectedIndex].text;
+      if (sideClassEl) sideClassEl.textContent = selectedClass || 'Not selected yet';
+      if (sideDepositEl) sideDepositEl.textContent = cfg.deposit > 0 ? formatMoney(cfg.deposit, cfg.currency) : 'Invoiced upon confirmation';
+      if (sideLimitEl) sideLimitEl.textContent = cfg.limitLabel;
+
+      if (!selectedClass || !cfg.fees[selectedClass]) {
+        feeDepositEl.textContent = '-- select a class --';
+        feePkgLabelEl.textContent = 'Championship / Season Package';
+        feePkgValEl.textContent = '-- select a class --';
+        feeDiscountRow.hidden = true;
+        feeTotalEl.textContent = '-- select a class --';
+        return;
+      }
+
+      const feeInfo = cfg.fees[selectedClass];
+      const baseAmount = cfg.showPlan && plan === 'round' ? feeInfo.round : feeInfo.advance;
+      const discountAmt = Math.round(baseAmount * cfg.discountRate);
+      const finalTotal = baseAmount - discountAmt;
+
+      feeDepositEl.textContent = cfg.deposit > 0 ? formatMoney(cfg.deposit, cfg.currency) : 'Included in Event Invoice';
+      feePkgLabelEl.textContent = feeInfo.label;
+      feePkgValEl.textContent = formatMoney(baseAmount, cfg.currency);
+
+      if (discountAmt > 0) {
+        feeDiscountRow.hidden = false;
+        feeDiscountVal.textContent = `- ${formatMoney(discountAmt, cfg.currency)}`;
+      } else {
+        feeDiscountRow.hidden = true;
+      }
+
+      feeTotalEl.textContent = formatMoney(finalTotal, cfg.currency);
+    }
+
+    regSeriesSelect.addEventListener('change', updateSeriesUI);
+    categorySelect.addEventListener('change', updateSeriesUI);
+    if (planSelect) planSelect.addEventListener('change', updateSeriesUI);
+    updateSeriesUI();
+
+    // Helper: Copy Driver -> Competitor
+    const copyDriverBtn = document.getElementById('copy-driver-to-competitor');
+    if (copyDriverBtn) {
+      copyDriverBtn.addEventListener('click', () => {
+        const fullName = `${document.getElementById('reg-first-name').value.trim()} ${document.getElementById('reg-last-name').value.trim()}`.trim();
+        if (fullName) {
+          document.getElementById('comp-name').value = fullName;
+          document.getElementById('comp-rep').value = fullName;
+        }
+        document.getElementById('comp-city').value = document.getElementById('reg-driver-city').value;
+        document.getElementById('comp-country').value = document.getElementById('reg-driver-country').value;
+        document.getElementById('comp-phone').value = document.getElementById('reg-phone').value;
+        document.getElementById('comp-email').value = document.getElementById('reg-email').value;
+      });
+    }
+
+    // Helper: Copy Competitor -> Billing
+    const copyCompBtn = document.getElementById('copy-competitor-to-billing');
+    if (copyCompBtn) {
+      copyCompBtn.addEventListener('click', () => {
+        document.getElementById('bill-name').value =
+          document.getElementById('comp-name').value.trim() || document.getElementById('comp-rep').value.trim();
+        document.getElementById('bill-phone').value = document.getElementById('comp-phone').value;
+        document.getElementById('bill-email').value = document.getElementById('comp-email').value;
+        document.getElementById('bill-city').value = document.getElementById('comp-city').value;
+        document.getElementById('bill-country').value = document.getElementById('comp-country').value;
+      });
+    }
+
+    function collectAndValidateEntry() {
+      const vals = {
+        seriesText: regSeriesSelect.options[regSeriesSelect.selectedIndex].text,
+        category: categorySelect.value.trim(),
+        driverCode: document.getElementById('reg-driver-code').value.trim(),
+        firstName: document.getElementById('reg-first-name').value.trim(),
+        lastName: document.getElementById('reg-last-name').value.trim(),
+        license: document.getElementById('reg-license').value.trim(),
+        licenseType: licenseTypeSelect.value.trim(),
+        licenseCountry: document.getElementById('reg-license-country').value.trim(),
+        dob: document.getElementById('reg-dob').value.trim(),
+        driverCity: document.getElementById('reg-driver-city').value.trim(),
+        driverCountry: document.getElementById('reg-driver-country').value.trim(),
+        phone: document.getElementById('reg-phone').value.trim(),
+        email: document.getElementById('reg-email').value.trim(),
+        gender: document.getElementById('reg-gender').value.trim(),
+        suitSize: document.getElementById('reg-suit').value.trim(),
+        compName: document.getElementById('comp-name').value.trim(),
+        compLicense: document.getElementById('comp-license').value.trim(),
+        compRep: document.getElementById('comp-rep').value.trim(),
+        compCity: document.getElementById('comp-city').value.trim(),
+        compCountry: document.getElementById('comp-country').value.trim(),
+        compPhone: document.getElementById('comp-phone').value.trim(),
+        compEmail: document.getElementById('comp-email').value.trim(),
+        billName: document.getElementById('bill-name').value.trim(),
+        billPhone: document.getElementById('bill-phone').value.trim(),
+        billEmail: document.getElementById('bill-email').value.trim(),
+        billAddress: document.getElementById('bill-address').value.trim(),
+        billZip: document.getElementById('bill-zip').value.trim(),
+        billCity: document.getElementById('bill-city').value.trim(),
+        billCountry: document.getElementById('bill-country').value.trim(),
+        paymentMethod: (driverForm.querySelector('input[name="paymentMethod"]:checked') || {}).value || 'Bank Transfer',
+        totalText: feeTotalEl.textContent,
+        depositText: feeDepositEl.textContent,
+        consentReg: document.getElementById('consent-regulations').checked,
+        consentPrivacy: document.getElementById('consent-privacy').checked,
+      };
+
+      const requiredText = [
+        vals.category, vals.firstName, vals.lastName, vals.licenseType, vals.licenseCountry,
+        vals.dob, vals.driverCity, vals.driverCountry, vals.phone, vals.gender,
+        vals.compName, vals.compRep, vals.compCity, vals.compCountry, vals.compPhone,
+        vals.billName, vals.billPhone, vals.billAddress, vals.billZip, vals.billCity, vals.billCountry,
+      ];
+
+      if (requiredText.some((v) => !v)) {
+        return { error: 'Please complete all required (*) fields across Championship, Driver, Competitor, and Billing sections.' };
+      }
+      if (!isValidEmail(vals.email) || !isValidEmail(vals.compEmail) || !isValidEmail(vals.billEmail)) {
+        return { error: 'Please enter valid email addresses for Driver, Competitor, and Billing contacts.' };
+      }
+      if (!vals.consentReg || !vals.consentPrivacy) {
+        return { error: 'Please confirm both the Regulations Agreement and Privacy Consent checkboxes before continuing.' };
+      }
+      return { vals };
+    }
+
+    function buildReviewCard(title, rows) {
+      const card = document.createElement('div');
+      card.className = 'review-card';
+      const h3 = document.createElement('h3');
+      h3.textContent = title;
+      card.appendChild(h3);
+      rows.forEach((text) => {
+        const p = document.createElement('p');
+        p.textContent = text;
+        card.appendChild(p);
+      });
+      return card;
+    }
+
+    if (btnReview && step1El && step2El && reviewGridEl) {
+      btnReview.addEventListener('click', () => {
+        errBox.hidden = true;
+        receiptBox.hidden = true;
+        const result = collectAndValidateEntry();
+        if (result.error) {
+          errBox.textContent = result.error;
+          errBox.hidden = false;
+          return;
+        }
+        const v = result.vals;
+        reviewGridEl.replaceChildren(
+          buildReviewCard('Championship & Fees', [
+            `Series: ${v.seriesText}`,
+            `Class: ${v.category}`,
+            `Deposit: ${v.depositText}`,
+            `Estimated Total: ${v.totalText}`,
+            `Payment Method: ${v.paymentMethod}`,
+          ]),
+          buildReviewCard('Driver', [
+            `Name: ${v.firstName} ${v.lastName} (${v.gender})`,
+            `DOB: ${v.dob} • Suit: ${v.suitSize}`,
+            `License: ${v.licenseType}${v.license ? ` (#${v.license})` : ''} — ${v.licenseCountry}`,
+            `Location: ${v.driverCity}, ${v.driverCountry}`,
+            `Contact: ${v.phone} • ${v.email}`,
+          ]),
+          buildReviewCard('Competitor', [
+            `Competitor: ${v.compName}${v.compLicense ? ` (#${v.compLicense})` : ''}`,
+            `Representative: ${v.compRep}`,
+            `Location: ${v.compCity}, ${v.compCountry}`,
+            `Contact: ${v.compPhone} • ${v.compEmail}`,
+          ]),
+          buildReviewCard('Billing & Invoice', [
+            `Bill To: ${v.billName}`,
+            `Address: ${v.billAddress}, ${v.billZip} ${v.billCity}, ${v.billCountry}`,
+            `Billing Contact: ${v.billPhone} • ${v.billEmail}`,
+          ])
+        );
+        step1El.hidden = true;
+        step2El.hidden = false;
+        step2El.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
+
+    if (btnEdit && step1El && step2El) {
+      btnEdit.addEventListener('click', () => {
+        step2El.hidden = true;
+        step1El.hidden = false;
+      });
+    }
+
+    driverForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      errBox.hidden = true;
+      receiptBox.hidden = true;
+
+      const result = collectAndValidateEntry();
+      if (result.error) {
+        errBox.textContent = result.error;
+        errBox.hidden = false;
+        return;
+      }
+
+      const v = result.vals;
+      try {
+        if (!window.location.protocol.startsWith('http')) {
+          throw new Error('SERVER_OFFLINE');
+        }
+        const res = await fetch('/api/public/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            series: regSeriesSelect.value,
+            category: v.category,
+            driverCode: v.driverCode,
+            paymentPlan: planSelect ? planSelect.value : 'advance',
+            firstName: v.firstName,
+            lastName: v.lastName,
+            license: v.license,
+            licenseType: v.licenseType,
+            licenseCountry: v.licenseCountry,
+            dob: v.dob,
+            driverCity: v.driverCity,
+            driverCountry: v.driverCountry,
+            phone: v.phone,
+            email: v.email,
+            gender: v.gender,
+            suitSize: v.suitSize,
+            competitorName: v.compName,
+            competitorLicense: v.compLicense,
+            competitorRep: v.compRep,
+            competitorCity: v.compCity,
+            competitorCountry: v.compCountry,
+            competitorPhone: v.compPhone,
+            competitorEmail: v.compEmail,
+            billingName: v.billName,
+            billingPhone: v.billPhone,
+            billingEmail: v.billEmail,
+            billingAddress: v.billAddress,
+            billingZip: v.billZip,
+            billingCity: v.billCity,
+            billingCountry: v.billCountry,
+            paymentMethod: v.paymentMethod,
+            consentRegulations: v.consentReg,
+            consentPrivacy: v.consentPrivacy,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          errBox.textContent = data.error || 'Could not submit registration.';
+          errBox.hidden = false;
+          return;
+        }
+        const statusNote =
+          data.entryStatus === 'waitlist'
+            ? 'Status: Priority Waitlist (Class at Capacity)'
+            : 'Status: Received — Pending Invoice Confirmation';
+        showReceipt(receiptBox, 'Official Entry Saved to Database', [
+          `Entry Reference: ${data.referenceCode}`,
+          statusNote,
+          `Driver: ${v.firstName} ${v.lastName} — ${data.className}`,
+          `Championship: ${data.seriesTitle}`,
+          `Payment Method: ${data.paymentMethod} | Deposit: ${data.depositAmount} ${data.currency} | Total: ${data.totalAmount} ${data.currency}`,
+          'Please wait for your official invoice before transferring funds. Quote your Reference ID and Driver Name on payment.',
+        ]);
+        if (step2El) step2El.hidden = true;
+        if (step1El) step1El.hidden = false;
+        driverForm.reset();
+        updateSeriesUI();
+      } catch (err) {
+        if (err.message !== 'SERVER_OFFLINE') {
+          errBox.textContent = 'Unable to reach the registration server. Please try again.';
+          errBox.hidden = false;
+          return;
+        }
+        const refId = `COTFA-2027-${Math.floor(10000 + Math.random() * 90000)}`;
+        showReceipt(receiptBox, 'Official Entry Confirmed (Offline Preview)', [
+          `Entry Reference: ${refId}`,
+          `Driver: ${v.firstName} ${v.lastName} — ${v.category}`,
+          `Championship: ${v.seriesText}`,
+        ]);
+        if (step2El) step2El.hidden = true;
+        if (step1El) step1El.hidden = false;
+        driverForm.reset();
+        updateSeriesUI();
+      }
+    });
+  }
+
+  const mediaForm = document.getElementById('media-register-form');
+  if (mediaForm) {
+    const errBox = document.getElementById('media-form-error');
+    const receiptBox = document.getElementById('media-form-receipt');
+
+    mediaForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      errBox.hidden = true;
+      receiptBox.hidden = true;
+
+      const seriesCode = medSeriesSelect.value;
+      const seriesText = medSeriesSelect.options[medSeriesSelect.selectedIndex].text;
+      const fullName = document.getElementById('med-name').value.trim();
+      const outlet = document.getElementById('med-outlet').value.trim();
+      const role = document.getElementById('med-role').value.trim();
+      const email = document.getElementById('med-email').value.trim();
+
+      if (!fullName || !outlet || !isValidEmail(email)) {
+        errBox.textContent = 'Please provide your name, media outlet, and a valid press email.';
+        errBox.hidden = false;
+        return;
+      }
+
+      if (window.location.protocol.startsWith('http')) {
+        try {
+          const res = await fetch('/api/public/media-accreditation', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ mediaSeries: seriesCode, fullName, outlet, role, email }),
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            errBox.textContent = data.error || 'Could not submit accreditation request.';
+            errBox.hidden = false;
+            return;
+          }
+          showReceipt(receiptBox, 'Media Accreditation Saved', [
+            `Reference: ${data.referenceCode}`,
+            `Applicant: ${fullName} — ${outlet} (${role})`,
+            `Event: ${seriesText}`,
+            'Your application is queued for review in our Admin Dashboard.',
+          ]);
+          mediaForm.reset();
+          return;
+        } catch {
+          errBox.textContent = 'Unable to reach server. Please try again.';
+          errBox.hidden = false;
+          return;
+        }
+      }
+
+      const refId = `PRESS-2027-${Math.floor(1000 + Math.random() * 9000)}`;
+      showReceipt(receiptBox, 'Media Accreditation Submitted', [
+        `Reference: ${refId}`,
+        `Applicant: ${fullName} — ${outlet} (${role})`,
+        `Event: ${seriesText}`,
+      ]);
+      mediaForm.reset();
+    });
+  }
+
+  const contactForm = document.getElementById('contact-form');
+  if (contactForm) {
+    const errBox = document.getElementById('contact-form-error');
+    const receiptBox = document.getElementById('contact-form-receipt');
+
+    contactForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      errBox.hidden = true;
+      receiptBox.hidden = true;
+
+      const name = document.getElementById('contact-name').value.trim();
+      const email = document.getElementById('contact-email').value.trim();
+      const topic = document.getElementById('contact-topic').value.trim();
+      const message = document.getElementById('contact-message').value.trim();
+
+      if (!name || !isValidEmail(email) || message.length < 5) {
+        errBox.textContent = 'Please enter your name, a valid email address, and a message.';
+        errBox.hidden = false;
+        return;
+      }
+
+      if (window.location.protocol.startsWith('http')) {
+        try {
+          const res = await fetch('/api/public/contact', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name, email, topic, message }),
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            errBox.textContent = data.error || 'Could not send message.';
+            errBox.hidden = false;
+            return;
+          }
+          showReceipt(receiptBox, 'Message Saved & Delivered', [
+            `Thank you, ${name}. Your inquiry regarding "${topic}" has been saved in our paddock desk inbox.`,
+            'You can also reach us directly at +41 78 671 71 35.',
+          ]);
+          contactForm.reset();
+          return;
+        } catch {
+          errBox.textContent = 'Unable to reach server. Please try again.';
+          errBox.hidden = false;
+          return;
+        }
+      }
+
+      showReceipt(receiptBox, 'Message Sent to Our Team', [
+        `Thank you, ${name}. Your inquiry regarding "${topic}" has been logged.`,
+      ]);
+      contactForm.reset();
+    });
+  }
+
+  /* ========================================================================
+     8. Live Supabase Hydration (Syncs Admin Changes to Public Pages)
+     ======================================================================== */
+  async function hydrateFromDatabase() {
+    if (!window.location.protocol.startsWith('http')) return;
+    try {
+      const res = await fetch('/api/public/bootstrap');
+      if (!res.ok) return;
+      const data = await res.json();
+
+      // 1. Sync Global Settings (Utility bar & Live Timing banner)
+      if (data.settings) {
+        const utilSpan = document.querySelector('.utility-left span:last-child');
+        if (utilSpan && data.settings.utility_banner_text) {
+          utilSpan.textContent = data.settings.utility_banner_text;
+        }
+        const liveMsg = document.querySelector('.live-banner p');
+        if (liveMsg && data.settings.live_timing_message) {
+          liveMsg.textContent = data.settings.live_timing_message;
+        }
+        const broadcastP = document.querySelector('.broadcast-copy p');
+        if (broadcastP && data.settings.broadcast_text) {
+          broadcastP.textContent = data.settings.broadcast_text;
+        }
+      }
+
+      // 2. Sync Top NOW OPEN! Registration Bars on index.html
+      const promoBarsEl = document.querySelector('.promo-bars');
+      if (promoBarsEl && Array.isArray(data.series)) {
+        const topSeries = data.series.filter((s) => s.show_in_top_bar && s.is_active);
+        if (topSeries.length) {
+          promoBarsEl.replaceChildren();
+          for (const s of topSeries) {
+            const bar = document.createElement('div');
+            bar.className = 'promo-bar';
+
+            const badge = document.createElement('div');
+            badge.className = 'promo-badge';
+            const badgeSpan = document.createElement('span');
+            badgeSpan.textContent = s.badge_text || 'NOW OPEN!';
+            badge.appendChild(badgeSpan);
+
+            const info = document.createElement('div');
+            info.className = 'promo-info';
+            const kicker = document.createElement('p');
+            kicker.className = 'promo-kicker';
+            kicker.textContent = s.kicker_text;
+            const h2 = document.createElement('h2');
+            if (s.flag_image) {
+              h2.className = 'promo-macau';
+              const flag = document.createElement('img');
+              flag.src = s.flag_image;
+              flag.alt = s.subtitle_text;
+              flag.width = 32;
+              flag.height = 21;
+              const subSpan = document.createElement('span');
+              subSpan.textContent = s.subtitle_text;
+              h2.append(flag, subSpan);
+            } else {
+              h2.textContent = s.subtitle_text;
+            }
+            info.append(kicker, h2);
+
+            const cta = document.createElement('div');
+            cta.className = 'promo-cta';
+            const a = document.createElement('a');
+            a.href = `register.html?series=${encodeURIComponent(s.slug)}`;
+            a.textContent = 'SIGN UP NOW!';
+            cta.appendChild(a);
+
+            bar.append(badge, info, cta);
+            promoBarsEl.appendChild(bar);
+          }
+        }
+      }
+
+      // 3. Sync Results Table on results.html
+      const resultsTbody = document.getElementById('results-tbody');
+      if (resultsTbody && Array.isArray(data.results) && data.results.length) {
+        const activeTabBtn = document.querySelector('[data-results-tab].active');
+        const activeClass = activeTabBtn ? activeTabBtn.dataset.resultsTab : 'okn-senior';
+        resultsTbody.replaceChildren();
+        for (const r of data.results) {
+          const tr = document.createElement('tr');
+          tr.dataset.class = r.class_slug;
+          tr.hidden = r.class_slug !== activeClass;
+
+          const tdPos = document.createElement('td');
+          tdPos.textContent = String(r.position);
+          const tdDriver = document.createElement('td');
+          const strong = document.createElement('strong');
+          strong.textContent = r.driver_name;
+          tdDriver.appendChild(strong);
+          const tdCat = document.createElement('td');
+          tdCat.textContent = r.class_label;
+          const tdRound = document.createElement('td');
+          tdRound.textContent = r.round_event;
+          const tdSat = document.createElement('td');
+          tdSat.textContent = r.saturday_result;
+          const tdSun = document.createElement('td');
+          tdSun.textContent = r.sunday_result;
+
+          tr.append(tdPos, tdDriver, tdCat, tdRound, tdSat, tdSun);
+          resultsTbody.appendChild(tr);
+        }
+        // Re-bind tab filter to newly hydrated rows
+        document.querySelectorAll('[data-results-tab]').forEach((tab) => {
+          tab.onclick = () => {
+            const selected = tab.dataset.resultsTab;
+            document.querySelectorAll('[data-results-tab]').forEach((t) => {
+              const active = t === tab;
+              t.classList.toggle('active', active);
+              t.setAttribute('aria-selected', String(active));
+            });
+            resultsTbody.querySelectorAll('tr').forEach((row) => {
+              row.hidden = row.dataset.class !== selected;
+            });
+          };
+        });
+      }
+    } catch {
+      // Silent fallback to static HTML content if offline
+    }
+  }
+
+  hydrateFromDatabase();
+})();

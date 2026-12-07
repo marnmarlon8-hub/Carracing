@@ -535,6 +535,20 @@
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
   }
 
+  async function parseApiResponse(res, fallbackError) {
+    const text = await res.text();
+    let data;
+    try {
+      data = text ? JSON.parse(text) : {};
+    } catch {
+      return { ok: false, data: { error: fallbackError } };
+    }
+    if (!res.ok) {
+      return { ok: false, data: { error: data.error || fallbackError } };
+    }
+    return { ok: true, data };
+  }
+
   const COUNTRIES = [
     'United Kingdom', 'Switzerland', 'Italy', 'Spain', 'Portugal', 'France',
     'Germany', 'Netherlands', 'Belgium', 'Austria', 'Sweden', 'Norway',
@@ -980,12 +994,13 @@
             consentPrivacy: v.consentPrivacy,
           }),
         });
-        const data = await res.json();
-        if (!res.ok) {
-          errBox.textContent = data.error || 'Could not submit registration.';
+        const parsed = await parseApiResponse(res, 'Could not submit registration.');
+        if (!parsed.ok) {
+          errBox.textContent = parsed.data.error;
           errBox.hidden = false;
           return;
         }
+        const data = parsed.data;
         const statusNote =
           data.entryStatus === 'waitlist'
             ? 'Status: Priority Waitlist (Class at Capacity)'
@@ -1052,12 +1067,13 @@
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ mediaSeries: seriesCode, fullName, outlet, role, email }),
           });
-          const data = await res.json();
-          if (!res.ok) {
-            errBox.textContent = data.error || 'Could not submit accreditation request.';
+          const parsed = await parseApiResponse(res, 'Could not submit accreditation request.');
+          if (!parsed.ok) {
+            errBox.textContent = parsed.data.error;
             errBox.hidden = false;
             return;
           }
+          const data = parsed.data;
           showReceipt(receiptBox, 'Media Accreditation Saved', [
             `Reference: ${data.referenceCode}`,
             `Applicant: ${fullName} — ${outlet} (${role})`,
@@ -1111,12 +1127,13 @@
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ name, email, topic, message }),
           });
-          const data = await res.json();
-          if (!res.ok) {
-            errBox.textContent = data.error || 'Could not send message.';
+          const parsed = await parseApiResponse(res, 'Could not send message.');
+          if (!parsed.ok) {
+            errBox.textContent = parsed.data.error;
             errBox.hidden = false;
             return;
           }
+          const data = parsed.data;
           showReceipt(receiptBox, 'Message Saved & Delivered', [
             `Thank you, ${name}. Your inquiry regarding "${topic}" has been saved in our paddock desk inbox.`,
             'You can also reach us directly at +41 78 671 71 35.',

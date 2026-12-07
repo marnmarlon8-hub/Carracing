@@ -34,11 +34,6 @@ const SUPABASE_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 const IS_PROD = process.env.NODE_ENV === 'production';
 
-if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
-  console.error('FATAL: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be configured in .env');
-  process.exit(1);
-}
-
 /* ==========================================================================
    2. Security Constants, Rate Limiter & Crypto Helpers
    ========================================================================== */
@@ -136,7 +131,37 @@ function sendJson(res, statusCode, payload, extraHeaders = {}) {
   res.end(JSON.stringify(payload));
 }
 
+function getClientIp(req) {
+  const fwd = req.headers['x-forwarded-for'];
+  if (typeof fwd === 'string' && fwd.trim()) {
+    return fwd.split(',')[0].trim();
+  }
+  return (req.socket && req.socket.remoteAddress) || '127.0.0.1';
+}
+
 function readJsonBody(req) {
+  if (req.body !== undefined) {
+    if (Buffer.isBuffer(req.body)) {
+      const raw = req.body.toString('utf8');
+      if (raw.length > MAX_BODY_BYTES) return Promise.reject(new Error('PAYLOAD_TOO_LARGE'));
+      try {
+        return Promise.resolve(raw ? JSON.parse(raw) : {});
+      } catch {
+        return Promise.reject(new Error('INVALID_JSON'));
+      }
+    }
+    if (typeof req.body === 'string') {
+      if (req.body.length > MAX_BODY_BYTES) return Promise.reject(new Error('PAYLOAD_TOO_LARGE'));
+      try {
+        return Promise.resolve(req.body ? JSON.parse(req.body) : {});
+      } catch {
+        return Promise.reject(new Error('INVALID_JSON'));
+      }
+    }
+    if (typeof req.body === 'object' && req.body !== null) {
+      return Promise.resolve(req.body);
+    }
+  }
   return new Promise((resolve, reject) => {
     let bytes = 0;
     const chunks = [];
@@ -663,7 +688,7 @@ function serveStatic(req, res, pathname) {
 /* ==========================================================================
    7. Main HTTP Request Router
    ========================================================================== */
-const server = http.createServer(async (req, res) => {
+async function handleRequest(req, res) {
   try {
     if (!ALLOWED_METHODS.has(req.method)) {
       applySecurityHeaders(res, true);
@@ -672,12 +697,31 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    const reqUrl = new URL(req.url, `http://${HOST}:${PORT}`);
-    const pathname = reqUrl.pathname;
-    const clientIp = req.socket.remoteAddress || '127.0.0.1';
+    const reqUrl = new URL(req.url || '/', `http://${HOST}:${PORT}`);
+    let pathname = reqUrl.pathname;
+    if (pathname === '/api' || pathname === '/api/index' || pathname === '/api/index.js') {
+      if (reqUrl.searchParams.get('__blocked') === '1') {
+        applySecurityHeaders(res, false);
+        res.writeHead(404);
+        res.end('Not Found');
+        return;
+      }
+      const rewrittenPath = reqUrl.searchParams.get('__path');
+      if (!rewrittenPath) {
+        return sendJson(res, 404, { error: 'Endpoint not found.' });
+      }
+      pathname = `/api/${rewrittenPath.replace(/^\/+/, '')}`;
+    }
+    const clientIp = getClientIp(req);
 
     if (!pathname.startsWith('/api/')) {
       return serveStatic(req, res, pathname);
+    }
+
+    if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
+      return sendJson(res, 503, {
+        error: 'Server configuration incomplete: set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in environment variables.',
+      });
     }
 
     // Public API Routes
@@ -1033,9 +1077,18 @@ const server = http.createServer(async (req, res) => {
     console.error('Server error:', err.message);
     return sendJson(res, 500, { error: 'Internal server error.' });
   }
-});
+}
 
-server.listen(PORT, HOST, () => {
-  console.log(`COTFA BFF Server listening at http://${HOST}:${PORT}`);
-});
+if (require.main === module) {
+  if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
+    console.error('FATAL: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be configured in .env');
+    process.exit(1);
+  }
+  const server = http.createServer(handleRequest);
+  server.listen(PORT, HOST, () => {
+    console.log(`COTFA BFF Server listening at http://${HOST}:${PORT}`);
+  });
+}
+
+module.exports = { handleRequest };
 

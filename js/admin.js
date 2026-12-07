@@ -20,11 +20,26 @@
     }, 3500);
   }
 
+  async function parseJsonResponse(res) {
+    const text = await res.text();
+    let data;
+    try {
+      data = text ? JSON.parse(text) : {};
+    } catch {
+      if (res.status === 404) {
+        throw new Error(
+          'Admin API endpoint was not found. Make sure the Node.js BFF server or Vercel API function is deployed with SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY configured.'
+        );
+      }
+      throw new Error(`Unexpected response from server (${res.status}).`);
+    }
+    if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+    return data;
+  }
+
   async function apiGet(url) {
     const res = await fetch(url, { credentials: 'same-origin' });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Request failed');
-    return data;
+    return parseJsonResponse(res);
   }
 
   async function apiPost(url, payload) {
@@ -37,9 +52,7 @@
       },
       body: JSON.stringify(payload),
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Request failed');
-    return data;
+    return parseJsonResponse(res);
   }
 
   /* ========================================================================
@@ -781,8 +794,7 @@
           password: document.getElementById('login-password').value,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Login failed');
+      const data = await parseJsonResponse(res);
       loginForm.reset();
       enterDashboard(data);
     } catch (err) {

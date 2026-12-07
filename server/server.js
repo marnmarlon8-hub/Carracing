@@ -30,8 +30,8 @@ loadEnv(path.join(ROOT_DIR, '.env'));
 
 const HOST = process.env.HOST === 'localhost' ? 'localhost' : '127.0.0.1';
 const PORT = Number(process.env.PORT || 4173);
-const SUPABASE_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
-const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+const SUPABASE_URL = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+const SUPABASE_SERVICE_ROLE_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
 const IS_PROD = process.env.NODE_ENV === 'production';
 
 /* ==========================================================================
@@ -718,9 +718,12 @@ async function handleRequest(req, res) {
       return serveStatic(req, res, pathname);
     }
 
-    if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
+    const missingEnv = [];
+    if (!SUPABASE_URL) missingEnv.push('SUPABASE_URL');
+    if (!SUPABASE_SERVICE_ROLE_KEY) missingEnv.push('SUPABASE_SERVICE_ROLE_KEY');
+    if (missingEnv.length > 0) {
       return sendJson(res, 503, {
-        error: 'Server configuration incomplete: set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in environment variables.',
+        error: `Missing environment variable(s): ${missingEnv.join(', ')}. Add them for Production & Preview in Vercel Project Settings, then Redeploy.`,
       });
     }
 

@@ -83,20 +83,28 @@ function parseCookies(req) {
     if (idx === -1) continue;
     const k = part.slice(0, idx).trim();
     const v = part.slice(idx + 1).trim();
-    if (k) out[k] = decodeURIComponent(v);
+    if (!k) continue;
+    try {
+      out[k] = decodeURIComponent(v);
+    } catch {
+      out[k] = v;
+    }
   }
   return out;
 }
 
+function isRequestHttps(req) {
+  const proto = String(req.headers['x-forwarded-proto'] || '').toLowerCase();
+  return IS_PROD || proto.includes('https');
+}
+
 function getCookieName(req) {
-  const isHttps = IS_PROD || req.headers['x-forwarded-proto'] === 'https';
   // TODO(security): Over plain local HTTP (http://127.0.0.1), browsers reject Secure/__Host- cookies.
   // Production deployments behind TLS automatically use __Host-cotfa_sid with Secure + HttpOnly.
-  return isHttps ? '__Host-cotfa_sid' : 'cotfa_sid';
+  return isRequestHttps(req) ? '__Host-cotfa_sid' : 'cotfa_sid';
 }
 
 function buildCookieHeader(req, name, value, maxAgeSeconds) {
-  const isHttps = IS_PROD || req.headers['x-forwarded-proto'] === 'https';
   const attrs = [
     `${name}=${encodeURIComponent(value)}`,
     'Path=/',
@@ -104,7 +112,7 @@ function buildCookieHeader(req, name, value, maxAgeSeconds) {
     'SameSite=Lax',
     `Max-Age=${maxAgeSeconds}`,
   ];
-  if (isHttps) attrs.push('Secure');
+  if (isRequestHttps(req)) attrs.push('Secure');
   return attrs.join('; ');
 }
 

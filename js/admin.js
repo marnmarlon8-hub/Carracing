@@ -633,8 +633,57 @@
       item.append(left, del);
       wrap.appendChild(item);
     }
-    const galCount = (state.gallery || []).length;
-    document.getElementById('gallery-admin-summary').textContent = `Al Forsan 2024 Album: ${galCount} published photos stored in Supabase.`;
+    const allGallery = state.gallery || [];
+    const pubCount = allGallery.filter((g) => g.is_published !== false).length;
+    document.getElementById('gallery-admin-summary').textContent =
+      `Al Forsan 2024 Album: ${pubCount} published / ${allGallery.length} total photos in Supabase.`;
+
+    const galGrid = document.getElementById('gallery-admin-grid');
+    if (galGrid) {
+      galGrid.replaceChildren();
+      for (const g of allGallery) {
+        const isPub = g.is_published !== false;
+        const tile = document.createElement('div');
+        tile.className = isPub ? 'gallery-admin-tile' : 'gallery-admin-tile is-hidden-photo';
+
+        const img = document.createElement('img');
+        img.src = g.thumb_path || g.full_path;
+        img.alt = g.title || 'Gallery photo';
+        img.loading = 'lazy';
+
+        const meta = document.createElement('div');
+        meta.className = 'gallery-admin-meta';
+        meta.textContent = `${g.category === 'podium' ? 'Podium' : 'Action'} • ${g.title}`;
+
+        const foot = document.createElement('div');
+        foot.className = 'gallery-admin-foot';
+
+        const st = document.createElement('span');
+        st.className = isPub ? 'badge badge-ok' : 'badge badge-warn';
+        st.textContent = isPub ? 'Public' : 'Hidden';
+
+        const togBtn = document.createElement('button');
+        togBtn.type = 'button';
+        togBtn.className = isPub ? 'btn-outline' : 'btn-primary';
+        togBtn.textContent = isPub ? 'Hide' : 'Show';
+        togBtn.addEventListener('click', async () => {
+          try {
+            await apiPost('/api/admin/gallery/toggle', {
+              id: g.id,
+              is_published: !isPub,
+            });
+            showToast(!isPub ? 'Photo published to gallery' : 'Photo hidden from gallery');
+            await loadOverview();
+          } catch (err) {
+            showToast(err.message, true);
+          }
+        });
+
+        foot.append(st, togBtn);
+        tile.append(img, meta, foot);
+        galGrid.appendChild(tile);
+      }
+    }
   }
 
   function renderSettings() {

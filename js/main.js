@@ -61,10 +61,14 @@
   const prevBtn = document.getElementById('news-prev');
   const nextBtn = document.getElementById('news-next');
   const dotsContainer = document.getElementById('news-dots');
+  let refreshNewsCarousel = null;
 
   if (viewport && track && prevBtn && nextBtn && dotsContainer) {
-    const cards = Array.from(track.querySelectorAll('.news-card'));
     let currentIndex = 0;
+
+    function getNewsCards() {
+      return Array.from(track.querySelectorAll('.news-card'));
+    }
 
     function getVisibleCount() {
       if (window.innerWidth <= 767) return 1;
@@ -73,7 +77,7 @@
     }
 
     function getMaxIndex() {
-      return Math.max(0, cards.length - getVisibleCount());
+      return Math.max(0, getNewsCards().length - getVisibleCount());
     }
 
     function renderDots() {
@@ -92,6 +96,7 @@
     }
 
     function updateSlider() {
+      const cards = getNewsCards();
       const maxIdx = getMaxIndex();
       if (currentIndex > maxIdx) currentIndex = maxIdx;
       if (currentIndex < 0) currentIndex = 0;
@@ -156,37 +161,44 @@
     );
 
     window.addEventListener('resize', updateSlider);
-    renderDots();
-    updateSlider();
+    refreshNewsCarousel = () => {
+      renderDots();
+      updateSlider();
+    };
+    refreshNewsCarousel();
   }
 
   /* ========================================================================
      3. FAQ Accordion
      ======================================================================== */
-  document.querySelectorAll('.faq-trigger').forEach((trigger) => {
-    trigger.addEventListener('click', () => {
-      const expanded = trigger.getAttribute('aria-expanded') === 'true';
-      const panelId = trigger.getAttribute('aria-controls');
-      const panel = panelId ? document.getElementById(panelId) : null;
-      trigger.setAttribute('aria-expanded', String(!expanded));
-      if (panel) {
-        panel.hidden = expanded;
-      }
-    });
+  document.addEventListener('click', (event) => {
+    const trigger = event.target.closest('.faq-trigger');
+    if (!trigger) return;
+    const expanded = trigger.getAttribute('aria-expanded') === 'true';
+    const panelId = trigger.getAttribute('aria-controls');
+    const panel = panelId ? document.getElementById(panelId) : null;
+    trigger.setAttribute('aria-expanded', String(!expanded));
+    if (panel) {
+      panel.hidden = expanded;
+    }
   });
 
   /* ========================================================================
      4. Gallery Filter Tabs & Compact 15-Photo Initial View
      ======================================================================== */
   const INITIAL_VISIBLE = 15;
-  const galleryItemsAll = Array.from(document.querySelectorAll('#photo-gallery .gallery-item'));
   const filterTabs = Array.from(document.querySelectorAll('.filter-tab'));
   const galleryToggleBtn = document.getElementById('gallery-toggle-btn');
 
   let currentFilter = 'all';
   let galleryExpanded = false;
 
+  function getGalleryItems() {
+    return Array.from(document.querySelectorAll('#photo-gallery .gallery-item'));
+  }
+
   function applyGalleryView() {
+    const galleryItemsAll = getGalleryItems();
     let matchingCount = 0;
 
     galleryItemsAll.forEach((item) => {
@@ -234,7 +246,7 @@
     });
   }
 
-  if (galleryItemsAll.length) {
+  if (getGalleryItems().length) {
     applyGalleryView();
   }
 
@@ -257,7 +269,7 @@
   let lastFocusedElement = null;
 
   function getFilteredGalleryButtons() {
-    return galleryItemsAll
+    return getGalleryItems()
       .filter((item) => !item.classList.contains('is-filtered-out'))
       .map((item) => item.querySelector('.gallery-thumb'))
       .filter(Boolean);
@@ -410,24 +422,24 @@
     }
   }
 
-  galleryItemsAll.forEach((item) => {
-    const btn = item.querySelector('.gallery-thumb');
-    if (btn) {
-      btn.addEventListener('click', () => openGallery(btn));
+  document.addEventListener('click', (event) => {
+    const galBtn = event.target.closest('.gallery-thumb');
+    if (galBtn) {
+      openGallery(galBtn);
+      return;
     }
-  });
-
-  document.querySelectorAll('.video-thumb-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const videoId = btn.dataset.videoId || '';
-      const title = btn.dataset.videoTitle || 'Race Highlights';
-      const desc = btn.dataset.videoDesc || '';
-      openVideo(videoId, title, desc, btn);
-    });
-  });
-
-  document.querySelectorAll('.read-more-btn').forEach((btn) => {
-    btn.addEventListener('click', () => openArticle(btn));
+    const vidBtn = event.target.closest('.video-thumb-btn');
+    if (vidBtn) {
+      const videoId = vidBtn.dataset.videoId || '';
+      const title = vidBtn.dataset.videoTitle || 'Race Highlights';
+      const desc = vidBtn.dataset.videoDesc || '';
+      openVideo(videoId, title, desc, vidBtn);
+      return;
+    }
+    const readBtn = event.target.closest('.read-more-btn');
+    if (readBtn) {
+      openArticle(readBtn);
+    }
   });
 
   if (modalClose && modalPrev && modalNext && modal) {
@@ -661,6 +673,9 @@
     });
   }
 
+  let liveEntryCounts = {};
+  let refreshRegistrationUI = null;
+
   const driverForm = document.getElementById('driver-register-form');
   if (driverForm && regSeriesSelect) {
     populateCountrySelects();
@@ -738,10 +753,14 @@
         licenseTypeSelect.value = prevLic;
       }
 
-      // Capacity notice for Macau Mini 60
+      // Capacity notice from admin setting OR real Supabase slot count
       if (capacityAlert) {
-        if (cfg.capacityWarningClass && selectedClass === cfg.capacityWarningClass) {
-          capacityAlert.textContent = 'High demand notice: Mini 60 places at Macau are currently waitlisted—your submission reserves a priority waitlist spot.';
+        const countKey = `${key}::${selectedClass}`;
+        const gridLim = Number(cfg.gridLimit) || 36;
+        const reachedCount = selectedClass && Number(liveEntryCounts[countKey] || 0) >= gridLim;
+        const warnedByAdmin = cfg.capacityWarningClass && selectedClass === cfg.capacityWarningClass;
+        if (warnedByAdmin || reachedCount) {
+          capacityAlert.textContent = `High demand notice: ${selectedClass} places in this championship are currently waitlisted—your submission reserves a priority waitlist spot.`;
           capacityAlert.hidden = false;
         } else {
           capacityAlert.hidden = true;
@@ -785,6 +804,7 @@
     regSeriesSelect.addEventListener('change', updateSeriesUI);
     categorySelect.addEventListener('change', updateSeriesUI);
     if (planSelect) planSelect.addEventListener('change', updateSeriesUI);
+    refreshRegistrationUI = updateSeriesUI;
     updateSeriesUI();
 
     // Helper: Copy Driver -> Competitor
@@ -1155,8 +1175,26 @@
   }
 
   /* ========================================================================
-     8. Live Supabase Hydration (Syncs Admin Changes to Public Pages)
+     8. Live Supabase Hydration (Syncs ALL Admin Changes to Public Pages)
      ======================================================================== */
+  function safeMediaSrc(src, fallback) {
+    const val = String(src || '').trim();
+    if (val.startsWith('assets/')) return val;
+    if (/^https:\/\/(i|i1|i3)\.ytimg\.com\/vi\/[A-Za-z0-9_-]{11}\//.test(val)) return val;
+    return fallback;
+  }
+
+  function makeSvgIcon(className, pathD) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    if (className) svg.setAttribute('class', className);
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', pathD);
+    svg.appendChild(path);
+    return svg;
+  }
+
   async function hydrateFromDatabase() {
     if (!window.location.protocol.startsWith('http')) return;
     try {
@@ -1164,11 +1202,15 @@
       if (!res.ok) return;
       const data = await res.json();
 
-      // 1. Sync Global Settings (Utility bar & Live Timing banner)
+      // 1. Sync Global Settings across all public pages
       if (data.settings) {
         const utilSpan = document.querySelector('.utility-left span:last-child');
         if (utilSpan && data.settings.utility_banner_text) {
           utilSpan.textContent = data.settings.utility_banner_text;
+        }
+        const liveHeading = document.querySelector('.live-banner h2');
+        if (liveHeading && data.settings.live_timing_status) {
+          liveHeading.textContent = `Race Weekend Live Timing — ${data.settings.live_timing_status}`;
         }
         const liveMsg = document.querySelector('.live-banner p');
         if (liveMsg && data.settings.live_timing_message) {
@@ -1178,13 +1220,56 @@
         if (broadcastP && data.settings.broadcast_text) {
           broadcastP.textContent = data.settings.broadcast_text;
         }
+        if (data.settings.contact_phone) {
+          const cleanTel = data.settings.contact_phone.replace(/[^\d+]/g, '');
+          document.querySelectorAll('a[href^="tel:"]').forEach((a) => {
+            if (cleanTel) a.href = `tel:${cleanTel}`;
+            a.textContent = data.settings.contact_phone;
+          });
+        }
+        if (data.settings.contact_email) {
+          document.querySelectorAll('a[href^="mailto:"]').forEach((a) => {
+            a.href = `mailto:${data.settings.contact_email}`;
+            a.textContent = data.settings.contact_email;
+          });
+        }
       }
 
-      // 2. Sync Top NOW OPEN! Registration Bars on index.html
-      const promoBarsEl = document.querySelector('.promo-bars');
-      if (promoBarsEl && Array.isArray(data.series)) {
-        const topSeries = data.series.filter((s) => s.show_in_top_bar && s.is_active);
-        if (topSeries.length) {
+      // 2. Sync Championship Series -> Top NOW OPEN! Bars AND Register Form Pricing/Rules
+      if (data.entryCounts && typeof data.entryCounts === 'object') {
+        liveEntryCounts = data.entryCounts;
+      }
+
+      if (Array.isArray(data.series)) {
+        for (const s of data.series) {
+          const target = SERIES_CONFIG[s.slug];
+          if (target) {
+            target.pageTitle = s.title || target.pageTitle;
+            target.noticeTitle = s.notice_title || target.noticeTitle;
+            target.noticeText = s.notice_text || target.noticeText;
+            target.scopeText = s.scope_text || target.scopeText;
+            target.limitLabel = `${Number(s.grid_limit) || 36} drivers per class`;
+            target.gridLimit = Number(s.grid_limit) || 36;
+            target.currency = s.currency || target.currency;
+            target.deposit = Number(s.deposit_amount ?? target.deposit);
+            target.showPlan = Boolean(s.show_payment_plan);
+            target.discountRate = Number(s.discount_rate ?? target.discountRate);
+            target.capacityWarningClass = s.capacity_warning_class || '';
+            if (Array.isArray(s.license_types) && s.license_types.length) {
+              target.licenseTypes = s.license_types;
+            }
+            if (s.fees_json && typeof s.fees_json === 'object') {
+              target.fees = s.fees_json;
+            }
+          }
+        }
+        if (refreshRegistrationUI) {
+          refreshRegistrationUI();
+        }
+
+        const promoBarsEl = document.querySelector('.promo-bars');
+        if (promoBarsEl) {
+          const topSeries = data.series.filter((s) => s.show_in_top_bar && s.is_active);
           promoBarsEl.replaceChildren();
           for (const s of topSeries) {
             const bar = document.createElement('div');
@@ -1205,7 +1290,7 @@
             if (s.flag_image) {
               h2.className = 'promo-macau';
               const flag = document.createElement('img');
-              flag.src = s.flag_image;
+              flag.src = safeMediaSrc(s.flag_image, 'assets/images/Flag_of_Macau.svg-300x200.png');
               flag.alt = s.subtitle_text;
               flag.width = 32;
               flag.height = 21;
@@ -1230,7 +1315,223 @@
         }
       }
 
-      // 3. Sync Results Table on results.html
+      // 3. Sync News Carousel (#news-track)
+      if (track && Array.isArray(data.news) && data.news.length) {
+        track.replaceChildren();
+        for (const n of data.news) {
+          const card = document.createElement('article');
+          card.className = 'news-card';
+
+          const media = document.createElement('div');
+          media.className = 'news-media';
+          const img = document.createElement('img');
+          const imgSrc = safeMediaSrc(n.image_path, 'assets/images/COTFA-FRANCIACORTA-05247-768x512.jpg');
+          img.src = imgSrc;
+          img.alt = n.title;
+          img.loading = 'lazy';
+          const catSpan = document.createElement('span');
+          catSpan.className = 'news-cat';
+          catSpan.textContent = n.category || 'News';
+          media.append(img, catSpan);
+
+          const body = document.createElement('div');
+          body.className = 'news-body';
+          const dateDiv = document.createElement('div');
+          dateDiv.className = 'news-date';
+          dateDiv.textContent = n.published_date || '';
+          const h3 = document.createElement('h3');
+          h3.className = 'news-title';
+          h3.textContent = n.title;
+          const p = document.createElement('p');
+          p.className = 'news-excerpt';
+          p.textContent = n.excerpt || '';
+
+          const acts = document.createElement('div');
+          acts.className = 'news-actions';
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'read-more-btn';
+          btn.dataset.articleTitle = n.title || '';
+          btn.dataset.articleDate = n.published_date || '';
+          btn.dataset.articleCat = n.category || 'News';
+          btn.dataset.articleImg = imgSrc;
+          btn.dataset.articleBody = n.full_body || '';
+          btn.dataset.articleCta = n.cta_href || 'series.html';
+          btn.dataset.articleCtaLabel = n.cta_label || 'Explore →';
+          btn.textContent = 'Read More';
+          acts.appendChild(btn);
+
+          body.append(dateDiv, h3, p, acts);
+          card.append(media, body);
+          track.appendChild(card);
+        }
+        if (refreshNewsCarousel) refreshNewsCarousel();
+      }
+
+      // 4. Sync FAQs (#faq-list)
+      const faqListEl = document.getElementById('faq-list');
+      if (faqListEl && Array.isArray(data.faqs) && data.faqs.length) {
+        faqListEl.replaceChildren();
+        data.faqs.forEach((f, idx) => {
+          const num = idx + 1;
+          const item = document.createElement('div');
+          item.className = 'faq-item';
+
+          const h3 = document.createElement('h3');
+          h3.className = 'faq-question';
+          const trig = document.createElement('button');
+          trig.type = 'button';
+          trig.className = 'faq-trigger';
+          trig.id = `faq-btn-${num}`;
+          trig.setAttribute('aria-controls', `faq-panel-${num}`);
+          trig.setAttribute('aria-expanded', String(idx === 0));
+
+          const qSpan = document.createElement('span');
+          qSpan.textContent = f.question;
+          const iconSpan = document.createElement('span');
+          iconSpan.className = 'faq-icon';
+          iconSpan.setAttribute('aria-hidden', 'true');
+          iconSpan.append(
+            makeSvgIcon('faq-plus', 'M12 5v14M5 12h14'),
+            makeSvgIcon('faq-minus', 'M5 12h14')
+          );
+          trig.append(qSpan, iconSpan);
+          h3.appendChild(trig);
+
+          const panel = document.createElement('div');
+          panel.className = 'faq-panel';
+          panel.id = `faq-panel-${num}`;
+          panel.setAttribute('role', 'region');
+          panel.setAttribute('aria-labelledby', `faq-btn-${num}`);
+          panel.hidden = idx !== 0;
+
+          if (f.intro_text) {
+            const p = document.createElement('p');
+            p.textContent = f.intro_text;
+            panel.appendChild(p);
+          }
+          if (Array.isArray(f.bullets) && f.bullets.length) {
+            const ul = document.createElement('ul');
+            for (const b of f.bullets) {
+              const li = document.createElement('li');
+              li.textContent = String(b);
+              ul.appendChild(li);
+            }
+            panel.appendChild(ul);
+          }
+          if (Array.isArray(f.features) && f.features.length) {
+            const fGrid = document.createElement('div');
+            fGrid.className = 'faq-feature-grid';
+            for (const feat of f.features) {
+              const box = document.createElement('div');
+              box.className = 'faq-feature';
+              const fh4 = document.createElement('h4');
+              fh4.textContent = feat.title || '';
+              const fp = document.createElement('p');
+              fp.textContent = feat.text || '';
+              box.append(fh4, fp);
+              fGrid.appendChild(box);
+            }
+            panel.appendChild(fGrid);
+          }
+
+          item.append(h3, panel);
+          faqListEl.appendChild(item);
+        });
+      }
+
+      // 5. Sync Video Highlights (.video-grid)
+      const videoGridEl = document.querySelector('.video-grid');
+      if (videoGridEl && Array.isArray(data.videos) && data.videos.length) {
+        videoGridEl.replaceChildren();
+        for (const v of data.videos) {
+          if (!/^[A-Za-z0-9_-]{11}$/.test(String(v.youtube_id || ''))) continue;
+          const card = document.createElement('article');
+          card.className = 'video-card';
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'video-thumb-btn';
+          btn.dataset.videoId = v.youtube_id;
+          btn.dataset.videoTitle = `${v.class_tag || ''} | ${v.title || ''}`;
+          btn.dataset.videoDesc = v.summary || '';
+          btn.setAttribute('aria-label', `Play ${v.title || 'Highlights'}`);
+
+          const img = document.createElement('img');
+          img.src = safeMediaSrc(v.thumbnail_path, `https://i3.ytimg.com/vi/${v.youtube_id}/hqdefault.jpg`);
+          img.alt = v.title || 'Video thumbnail';
+          img.loading = 'lazy';
+
+          const playBadge = document.createElement('span');
+          playBadge.className = 'video-play-badge';
+          playBadge.setAttribute('aria-hidden', 'true');
+          playBadge.appendChild(makeSvgIcon('', 'M8 5v14l11-7z'));
+
+          btn.append(img, playBadge);
+
+          const info = document.createElement('div');
+          info.className = 'video-card-info';
+          const tag = document.createElement('span');
+          tag.className = 'video-class-tag';
+          tag.textContent = v.class_tag || 'Highlights';
+          const h3 = document.createElement('h3');
+          h3.textContent = v.title || '';
+          const p = document.createElement('p');
+          p.textContent = v.summary || '';
+          info.append(tag, h3, p);
+
+          card.append(btn, info);
+          videoGridEl.appendChild(card);
+        }
+      }
+
+      // 6. Sync Photo Gallery (#photo-gallery)
+      const photoGalleryEl = document.getElementById('photo-gallery');
+      if (photoGalleryEl && Array.isArray(data.gallery) && data.gallery.length) {
+        photoGalleryEl.replaceChildren();
+        let actionCnt = 0;
+        let podiumCnt = 0;
+
+        for (const g of data.gallery) {
+          const cat = g.category === 'podium' ? 'podium' : 'action';
+          if (cat === 'podium') podiumCnt += 1;
+          else actionCnt += 1;
+
+          const fig = document.createElement('figure');
+          fig.className = 'gallery-item';
+          fig.dataset.category = cat;
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'gallery-thumb';
+          btn.dataset.title = g.title || '';
+          btn.dataset.caption = g.caption || '';
+          if (g.full_path && g.full_path !== g.thumb_path) {
+            btn.dataset.fullSrc = safeMediaSrc(g.full_path, 'assets/images/RBAV_241204_COTFA_ALFORSAN_5866-300x200.jpg');
+          }
+
+          const img = document.createElement('img');
+          img.src = safeMediaSrc(g.thumb_path, 'assets/images/RBAV_241204_COTFA_ALFORSAN_5866-300x200.jpg');
+          img.alt = g.title || 'COTFA Gallery Photo';
+          img.width = 300;
+          img.height = 200;
+          img.loading = 'lazy';
+
+          btn.appendChild(img);
+          fig.appendChild(btn);
+          photoGalleryEl.appendChild(fig);
+        }
+
+        filterTabs.forEach((tab) => {
+          const f = tab.dataset.filter;
+          if (f === 'all') tab.textContent = `All (${data.gallery.length})`;
+          else if (f === 'action') tab.textContent = `On-Track Action (${actionCnt})`;
+          else if (f === 'podium') tab.textContent = `Podiums & Paddock (${podiumCnt})`;
+        });
+        applyGalleryView();
+      }
+
+      // 7. Sync Results Table on results.html
       const resultsTbody = document.getElementById('results-tbody');
       if (resultsTbody && Array.isArray(data.results) && data.results.length) {
         const activeTabBtn = document.querySelector('[data-results-tab].active');
@@ -1259,7 +1560,6 @@
           tr.append(tdPos, tdDriver, tdCat, tdRound, tdSat, tdSun);
           resultsTbody.appendChild(tr);
         }
-        // Re-bind tab filter to newly hydrated rows
         document.querySelectorAll('[data-results-tab]').forEach((tab) => {
           tab.onclick = () => {
             const selected = tab.dataset.resultsTab;

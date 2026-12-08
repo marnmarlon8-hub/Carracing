@@ -241,10 +241,116 @@ function validateImageDataUrl(dataUrl) {
   return `data:image/${subtype};base64,${buf.toString('base64')}`;
 }
 
-async function sendNotificationEmail({ to, subject, textBody, htmlBody }) {
+function escapeEmailHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function buildBrandedEmailHtml({
+  badgeText,
+  badgeBg = '#e0f2fe',
+  badgeColor = '#075985',
+  heading,
+  greetingName,
+  introText,
+  rows = [],
+  noteTitle = '',
+  noteBody = '',
+  noteBg = '#f8fafc',
+  noteBorder = '#1e345d',
+  ctaLabel = 'Track Entry Status & Notifications',
+  ctaHref = 'https://championkartingacademy.com/register.html#entry-status',
+}) {
+  const safeRowsHtml = rows
+    .filter((r) => r && r.label && r.value !== undefined && r.value !== null && String(r.value).trim() !== '')
+    .map(
+      (r) => `
+      <tr>
+        <td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;color:#475569;font-size:13px;font-weight:600;width:38%;vertical-align:top;">${escapeEmailHtml(r.label)}</td>
+        <td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;color:#0f172a;font-size:13px;font-weight:700;vertical-align:top;">${escapeEmailHtml(r.value)}</td>
+      </tr>`
+    )
+    .join('');
+
+  const noteHtml =
+    noteTitle || noteBody
+      ? `
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:20px 0 0;background:${escapeEmailHtml(noteBg)};border-left:4px solid ${escapeEmailHtml(noteBorder)};border-radius:6px;">
+        <tr>
+          <td style="padding:14px 16px;">
+            ${noteTitle ? `<div style="font-size:13px;font-weight:800;color:#0d1b35;margin:0 0 6px;text-transform:uppercase;letter-spacing:0.04em;">${escapeEmailHtml(noteTitle)}</div>` : ''}
+            ${noteBody ? `<div style="font-size:14px;line-height:1.55;color:#1e293b;margin:0;">${escapeEmailHtml(noteBody)}</div>` : ''}
+          </td>
+        </tr>
+      </table>`
+      : '';
+
+  const ctaHtml = ctaHref
+    ? `
+      <div style="margin:24px 0 8px;text-align:center;">
+        <a href="${escapeEmailHtml(ctaHref)}" style="display:inline-block;background:#0d1b35;color:#ffffff;text-decoration:none;font-size:14px;font-weight:700;padding:12px 24px;border-radius:8px;letter-spacing:0.02em;">${escapeEmailHtml(ctaLabel)}</a>
+      </div>`
+    : '';
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+  <title>${escapeEmailHtml(heading)}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f1f5f9;padding:28px 12px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
+          <tr>
+            <td style="background-color:#0d1b35;padding:24px 28px;border-bottom:4px solid #5bc4f0;">
+              <div style="font-size:11px;font-weight:800;letter-spacing:0.16em;text-transform:uppercase;color:#5bc4f0;margin-bottom:6px;">CHAMPIONS OF THE FUTURE ACADEMY PROGRAM</div>
+              <div style="font-size:20px;font-weight:800;color:#ffffff;line-height:1.25;">Official Driver &amp; Race Office Notification</div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px;">
+              ${
+                badgeText
+                  ? `<div style="display:inline-block;background-color:${escapeEmailHtml(badgeBg)};color:${escapeEmailHtml(badgeColor)};font-size:12px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;padding:6px 12px;border-radius:999px;margin-bottom:16px;">${escapeEmailHtml(badgeText)}</div>`
+                  : ''
+              }
+              <h1 style="margin:0 0 12px;font-size:22px;line-height:1.3;font-weight:800;color:#0d1b35;">${escapeEmailHtml(heading)}</h1>
+              <p style="margin:0 0 12px;font-size:15px;line-height:1.6;color:#1e293b;">Hello <strong>${escapeEmailHtml(greetingName)}</strong>,</p>
+              <p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#334155;">${escapeEmailHtml(introText)}</p>
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border:1px solid #e2e8f0;border-radius:8px;border-collapse:collapse;background-color:#ffffff;">
+                ${safeRowsHtml}
+              </table>
+              ${noteHtml}
+              ${ctaHtml}
+            </td>
+          </tr>
+          <tr>
+            <td style="background-color:#f8fafc;padding:20px 28px;border-top:1px solid #e2e8f0;font-size:12px;line-height:1.6;color:#64748b;">
+              <div style="font-weight:700;color:#0d1b35;margin-bottom:4px;">Champions of the Future Academy Program — Race Office</div>
+              <div>Website: <a href="https://championkartingacademy.com" style="color:#0284c7;text-decoration:none;">championkartingacademy.com</a> &bull; Email: <a href="mailto:contact@championkartingacademy.com" style="color:#0284c7;text-decoration:none;">contact@championkartingacademy.com</a></div>
+              <div>WhatsApp Support: +1 (438) 702-9995</div>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
+async function sendNotificationEmail({ to, subject, textBody, htmlBody, replyTo }) {
   const resendKey = (process.env.RESEND_API_KEY || '').trim();
   const brevoKey = (process.env.BREVO_API_KEY || '').trim();
-  const fromEmail = (process.env.EMAIL_FROM || 'COTFA Academy <onboarding@resend.dev>').trim();
+  const fromEmail = (process.env.EMAIL_FROM || 'Champions of the Future Academy <contact@championkartingacademy.com>').trim();
+  const replyAddress = (replyTo || 'contact@championkartingacademy.com').trim();
 
   if (resendKey) {
     try {
@@ -257,13 +363,20 @@ async function sendNotificationEmail({ to, subject, textBody, htmlBody }) {
         body: JSON.stringify({
           from: fromEmail,
           to: [to],
+          reply_to: replyAddress,
           subject,
           text: textBody,
           html: htmlBody,
         }),
       });
-      return { sent: res.ok, status: res.ok ? 'sent' : 'failed', provider: 'resend' };
-    } catch {
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        console.error(`[Resend] Email delivery failed (HTTP ${res.status}): ${errText.slice(0, 200)}`);
+        return { sent: false, status: 'failed', provider: 'resend' };
+      }
+      return { sent: true, status: 'sent', provider: 'resend' };
+    } catch (err) {
+      console.error(`[Resend] Email request error: ${err && err.message ? err.message : 'unknown'}`);
       return { sent: false, status: 'failed', provider: 'resend' };
     }
   }
@@ -280,8 +393,9 @@ async function sendNotificationEmail({ to, subject, textBody, htmlBody }) {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          sender: { name: 'COTFA Academy', email: senderEmail },
+          sender: { name: 'Champions of the Future Academy', email: senderEmail },
           to: [{ email: to }],
+          replyTo: { email: replyAddress },
           subject,
           textContent: textBody,
           htmlContent: htmlBody,
@@ -597,7 +711,75 @@ async function handlePublicRegister(req, res, clientIp) {
     ],
   });
 
+  const driverEmail = cleanStr(body.email, 120).toLowerCase();
+  const driverFullName = `${cleanStr(body.firstName, 60)} ${cleanStr(body.lastName, 60)}`.trim();
+  const methodDisplay = cryptoChoice ? `Crypto (${cryptoChoice.network})` : paymentMethod;
+  const entryStatusLabel = isFull ? 'Priority Waitlist (Pending Review)' : 'Received — Pending Payment Verification';
+
+  const regEmailSubject = `Registration Received — ${referenceCode} | Champions of the Future Academy`;
+  const regEmailText = [
+    `Hello ${driverFullName},`,
+    '',
+    `Thank you for registering for the Champions of the Future Academy Program.`,
+    `Your driver entry and payment screenshot have been received by our Race Office.`,
+    '',
+    `ENTRY SUMMARY`,
+    `- Entry Reference: ${referenceCode}`,
+    `- Championship: ${seriesCfg.title}`,
+    `- Class: ${className}`,
+    `- Driver: ${driverFullName}`,
+    `- Payment Method: ${methodDisplay}`,
+    `- Registration Fee: ${totalAmount} ${currency}`,
+    `- Current Status: ${entryStatusLabel}`,
+    '',
+    `NEXT STEP`,
+    notifMessage,
+    '',
+    `You can check your live entry status and notifications anytime at:`,
+    `https://championkartingacademy.com/register.html#entry-status`,
+    '',
+    `Race Office Support: contact@championkartingacademy.com | WhatsApp: +1 (438) 702-9995`,
+    `Champions of the Future Academy Program`,
+  ].join('\n');
+
+  const regEmailHtml = buildBrandedEmailHtml({
+    badgeText: isFull ? 'Waitlist — Proof Submitted' : 'Registration Received',
+    badgeBg: '#e0f2fe',
+    badgeColor: '#075985',
+    heading: `Entry Registration Received — ${referenceCode}`,
+    greetingName: driverFullName,
+    introText:
+      'Thank you for submitting your official driver registration and payment proof for the Champions of the Future Academy Program. Our Race Office team is reviewing your submission.',
+    rows: [
+      { label: 'Entry Reference', value: referenceCode },
+      { label: 'Driver Name', value: driverFullName },
+      { label: 'Championship', value: seriesCfg.title },
+      { label: 'Category / Class', value: className },
+      { label: 'Payment Method', value: methodDisplay },
+      { label: 'Registration Fee', value: `${totalAmount} ${currency}` },
+      { label: 'Current Status', value: entryStatusLabel },
+    ],
+    noteTitle: 'Payment Verification Status',
+    noteBody: notifMessage,
+    noteBg: '#f0f9ff',
+    noteBorder: '#0284c7',
+    ctaLabel: 'Track Entry Status & Notifications',
+    ctaHref: 'https://championkartingacademy.com/register.html#entry-status',
+  });
+
+  const regEmailResult = await sendNotificationEmail({
+    to: driverEmail,
+    subject: regEmailSubject,
+    textBody: regEmailText,
+    htmlBody: regEmailHtml,
+  });
+
   if (inserted[0] && inserted[0].id) {
+    await sbFetch(`driver_entries?id=eq.${encodeURIComponent(inserted[0].id)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: { email_delivery_status: regEmailResult.status },
+    });
     await sbFetch('entry_notifications', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
@@ -605,10 +787,12 @@ async function handlePublicRegister(req, res, clientIp) {
         {
           entry_id: inserted[0].id,
           reference_code: referenceCode,
-          recipient_email: cleanStr(body.email, 120).toLowerCase(),
+          recipient_email: driverEmail,
           notification_type: 'info',
           title: notifTitle,
           message: notifMessage,
+          email_sent: regEmailResult.sent,
+          email_provider: regEmailResult.provider,
         },
       ],
     });
@@ -618,6 +802,8 @@ async function handlePublicRegister(req, res, clientIp) {
     referenceCode,
     entryStatus,
     paymentVerificationStatus: verificationStatus,
+    emailSent: regEmailResult.sent,
+    emailStatus: regEmailResult.status,
     currency,
     depositAmount,
     discountAmount,
@@ -1051,14 +1237,62 @@ async function handleRequest(req, res) {
           : customNote ||
             `We could not verify your payment proof for entry ${entry.reference_code}. Please contact our race office or submit a clearer payment screenshot.`;
 
-        const safeName = `${entry.first_name} ${entry.last_name}`.replace(/[<>&"]/g, '');
-        const safeRef = entry.reference_code.replace(/[<>&"]/g, '');
-        const safeMsg = notifMessage.replace(/[<>&"]/g, '');
+        const driverFullName = `${entry.first_name} ${entry.last_name}`.trim();
+        const methodDisplay = entry.crypto_network ? `Crypto (${entry.crypto_network})` : entry.payment_method;
+        const emailSubject = `${notifTitle} | Champions of the Future Academy`;
+        const emailText = [
+          `Hello ${driverFullName},`,
+          '',
+          notifMessage,
+          '',
+          `ENTRY DETAILS`,
+          `- Entry Reference: ${entry.reference_code}`,
+          `- Championship: ${entry.series_title}`,
+          `- Class: ${entry.class_name}`,
+          `- Payment Method: ${methodDisplay}`,
+          `- Amount: ${entry.total_amount} ${entry.currency}`,
+          `- Entry Status: ${isApprove ? 'Confirmed (Approved)' : 'Cancelled / Payment Rejected'}`,
+          '',
+          `View your live entry status and notifications anytime:`,
+          `https://championkartingacademy.com/register.html#entry-status`,
+          '',
+          `Race Office Support: contact@championkartingacademy.com | WhatsApp: +1 (438) 702-9995`,
+          `Champions of the Future Academy Program`,
+        ].join('\n');
+
+        const emailHtml = buildBrandedEmailHtml({
+          badgeText: isApprove ? 'Officially Approved' : 'Verification Rejected',
+          badgeBg: isApprove ? '#ecfdf5' : '#fef2f2',
+          badgeColor: isApprove ? '#047857' : '#b91c1c',
+          heading: isApprove
+            ? `Official Entry & Payment Approved — ${entry.reference_code}`
+            : `Payment Verification Action Required — ${entry.reference_code}`,
+          greetingName: driverFullName,
+          introText: isApprove
+            ? 'Great news — your payment has been verified by the Champions of the Future Academy Race Office and your entry is now officially confirmed.'
+            : 'Our Race Office reviewed your recent submission and requires attention before your entry can be confirmed.',
+          rows: [
+            { label: 'Entry Reference', value: entry.reference_code },
+            { label: 'Driver Name', value: driverFullName },
+            { label: 'Championship', value: entry.series_title },
+            { label: 'Category / Class', value: entry.class_name },
+            { label: 'Payment Method', value: methodDisplay },
+            { label: 'Amount', value: `${entry.total_amount} ${entry.currency}` },
+            { label: 'Entry Status', value: isApprove ? 'Confirmed' : 'Rejected / Cancelled' },
+          ],
+          noteTitle: isApprove ? 'Race Office Confirmation Note' : 'Reason / Next Steps',
+          noteBody: notifMessage,
+          noteBg: isApprove ? '#f0fdf4' : '#fef2f2',
+          noteBorder: isApprove ? '#059669' : '#dc2626',
+          ctaLabel: 'View Live Entry Status',
+          ctaHref: 'https://championkartingacademy.com/register.html#entry-status',
+        });
+
         const emailResult = await sendNotificationEmail({
           to: entry.driver_email,
-          subject: notifTitle,
-          textBody: `Hello ${entry.first_name} ${entry.last_name},\n\n${notifMessage}\n\nReference: ${entry.reference_code}\nChampionship: ${entry.series_title} (${entry.class_name})\n\nChampions of the Future Academy Program`,
-          htmlBody: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:10px;"><h2 style="color:${isApprove ? '#059669' : '#dc2626'};margin:0 0 12px;">${isApprove ? 'Official Entry &amp; Payment Approved' : 'Payment Verification Rejected'}</h2><p>Hello ${safeName},</p><p>${safeMsg}</p><p><strong>Entry Reference:</strong> ${safeRef}<br><strong>Amount:</strong> ${entry.total_amount} ${entry.currency}</p></div>`,
+          subject: emailSubject,
+          textBody: emailText,
+          htmlBody: emailHtml,
         });
 
         await sbFetch(`driver_entries?id=eq.${encodeURIComponent(entry.id)}`, {

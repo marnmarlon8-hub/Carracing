@@ -1284,6 +1284,9 @@
           data.entryStatus === 'waitlist'
             ? 'Status: Priority Waitlist (Class at Capacity)'
             : 'Status: Received — Pending Admin Review';
+        const emailLine = data.emailSent
+          ? `Confirmation Email: Sent to ${v.email}`
+          : 'On-Site Notification: Recorded under "Entry Status & Notifications"';
         showReceipt(receiptBox, 'Official Entry & Payment Submitted', [
           `Entry Reference: ${data.referenceCode}`,
           statusNote,
@@ -1292,6 +1295,7 @@
           data.cryptoNetwork
             ? `Payment Method: Crypto (${data.cryptoNetwork}) | Price: ${data.totalAmount} ${data.currency}`
             : `Payment Method: ${data.paymentMethod} | Price: ${data.totalAmount} ${data.currency}`,
+          emailLine,
           data.notificationMessage || 'Track approval & email notifications anytime under the "Entry Status & Notifications" tab above.',
         ]);
         if (step2El) step2El.hidden = true;

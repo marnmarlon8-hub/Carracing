@@ -56,10 +56,29 @@
   }
 
   /* ========================================================================
-     Tab Switching
+     Tab Switching & Responsive Mobile Drawer
      ======================================================================== */
   const sideTabs = Array.from(document.querySelectorAll('.side-tab'));
   const panels = Array.from(document.querySelectorAll('.tab-panel'));
+  const adminSidebar = document.getElementById('admin-sidebar');
+  const sidebarBackdrop = document.getElementById('sidebar-backdrop');
+  const btnAdminMenu = document.getElementById('btn-admin-menu');
+  const btnSidebarClose = document.getElementById('btn-sidebar-close');
+
+  function setDrawerOpen(open) {
+    if (!adminSidebar || !sidebarBackdrop || !btnAdminMenu) return;
+    adminSidebar.classList.toggle('is-open', open);
+    sidebarBackdrop.classList.toggle('is-open', open);
+    sidebarBackdrop.hidden = !open;
+    btnAdminMenu.setAttribute('aria-expanded', String(open));
+  }
+
+  if (btnAdminMenu) btnAdminMenu.addEventListener('click', () => setDrawerOpen(true));
+  if (btnSidebarClose) btnSidebarClose.addEventListener('click', () => setDrawerOpen(false));
+  if (sidebarBackdrop) sidebarBackdrop.addEventListener('click', () => setDrawerOpen(false));
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape') setDrawerOpen(false);
+  });
 
   sideTabs.forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -69,6 +88,7 @@
         p.hidden = p.id !== `tab-${target}`;
       });
       panelHeading.textContent = btn.textContent;
+      setDrawerOpen(false);
     });
   });
 

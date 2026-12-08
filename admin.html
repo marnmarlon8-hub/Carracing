@@ -37,9 +37,13 @@
 
   <!-- Authenticated Dashboard Shell -->
   <div class="admin-shell" id="admin-shell-view" hidden>
-    <aside class="sidebar">
+    <div class="sidebar-backdrop" id="sidebar-backdrop" hidden></div>
+    <aside class="sidebar" id="admin-sidebar" aria-label="Sidebar Navigation">
       <div class="sidebar-brand">
-        <img src="assets/images/2026_F1ACAD_DYD_COTF_Lockup1_Hzn_White_Standard-2048x509.png" alt="COTFA">
+        <div class="sidebar-brand-top">
+          <img src="assets/images/2026_F1ACAD_DYD_COTF_Lockup1_Hzn_White_Standard-2048x509.png" alt="COTFA">
+          <button type="button" class="sidebar-close-btn" id="btn-sidebar-close" aria-label="Close Menu">×</button>
+        </div>
         <span>ADMIN PORTAL</span>
       </div>
 
@@ -65,6 +69,7 @@
     <div class="main-area">
       <header class="topbar">
         <div class="topbar-left">
+          <button type="button" class="menu-toggle-btn" id="btn-admin-menu" aria-label="Open Navigation Menu" aria-expanded="false" aria-controls="admin-sidebar">☰ Menu</button>
           <h2 id="panel-heading">Overview &amp; Live KPIs</h2>
           <span class="toast" id="admin-toast" hidden></span>
         </div>

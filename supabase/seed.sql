@@ -265,8 +265,8 @@ INSERT INTO public.site_settings (setting_key, setting_value, description) VALUE
   ('utility_banner_text', '2027 International, British & Macau Entries Now Open', 'Top utility bar announcement text'),
   ('live_timing_status', 'Pre-Season Standby', 'Current Live Timing banner badge/status'),
   ('live_timing_message', 'Session status: Pre-Season Standby — Macau Opener begins 15–17 January 2027 (09:00 Local Time).', 'Live Timing status message on results.html'),
-  ('contact_phone', '+41 78 671 71 35', 'Official paddock WhatsApp & telephone number'),
-  ('contact_email', 'info@championskartingacademy.com', 'Official championship desk email'),
+  ('contact_phone', '+1 (438) 702-9995', 'Official paddock WhatsApp & telephone number'),
+  ('contact_email', 'contact@championkartingacademy.com', 'Official championship desk email'),
   ('broadcast_text', 'Each race weekend is broadcast live worldwide via global motorsport platform Motorsport.tv, followed by an official TV highlight package produced and distributed after every round.', 'Media Coverage description on index.html')
 ON CONFLICT (setting_key) DO NOTHING;
 

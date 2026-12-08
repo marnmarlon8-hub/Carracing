@@ -2846,6 +2846,46 @@ button {
   border: 1px solid var(--border-strong);
 }
 
+.bank-wa-note {
+  margin: 0 0 12px;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+}
+
+.bank-wa-preview {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--white);
+  border: 1px solid var(--border-subtle);
+  font-size: 13px;
+  color: var(--navy);
+  margin-bottom: 12px;
+  line-height: 1.5;
+}
+
+.bank-wa-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.whatsapp-cta-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 11px 18px;
+  border-radius: var(--radius-sm);
+  background: #15803d;
+  color: var(--white);
+  font-weight: 700;
+  font-size: 13.5px;
+  text-decoration: none;
+}
+
+.whatsapp-cta-btn:hover {
+  background: #166534;
+}
+
 .site-notif-banner {
   margin: 0 0 20px;
   padding: 16px 18px;

@@ -467,19 +467,16 @@ async function handlePublicRegister(req, res, clientIp) {
         error: 'Please select a valid crypto network (Bitcoin, Litecoin, USDT Ethereum ERC-20, or USDT Tron TRC-20).',
       });
     }
-    paymentProofData = validateImageDataUrl(body.paymentProofData);
-    if (!paymentProofData) {
-      return sendJson(res, 400, {
-        error: 'Please upload a valid payment screenshot image (PNG, JPG, or WEBP under 1.5 MB).',
-      });
-    }
-    paymentProofName = cleanStr(body.paymentProofName, 120) || 'payment-proof.png';
-  } else if (body.paymentProofData) {
-    paymentProofData = validateImageDataUrl(body.paymentProofData);
-    if (paymentProofData) {
-      paymentProofName = cleanStr(body.paymentProofName, 120) || 'transfer-receipt.png';
-    }
   }
+  paymentProofData = validateImageDataUrl(body.paymentProofData);
+  if (!paymentProofData) {
+    return sendJson(res, 400, {
+      error: 'Please upload a valid payment screenshot image (PNG, JPG, or WEBP under 1.5 MB).',
+    });
+  }
+  paymentProofName =
+    cleanStr(body.paymentProofName, 120) ||
+    (paymentMethod === 'Crypto' ? 'crypto-payment-proof.png' : 'bank-transfer-proof.png');
 
   const seriesRows = await sbFetch(
     `championship_series?slug=eq.${encodeURIComponent(seriesSlug)}&is_active=eq.true&limit=1`
@@ -532,15 +529,12 @@ async function handlePublicRegister(req, res, clientIp) {
   const isCapacityWarning = seriesCfg.capacity_warning_class && seriesCfg.capacity_warning_class === className;
   const isFull = existing.length >= Number(seriesCfg.grid_limit || 36) || isCapacityWarning;
   const entryStatus = isFull ? 'waitlist' : 'pending';
-  const verificationStatus = paymentProofData ? 'proof_submitted' : 'awaiting_payment';
-  const notifTitle =
-    paymentMethod === 'Crypto'
-      ? 'Payment Screenshot Submitted — Pending Verification'
-      : 'Registration Received — Awaiting Bank Transfer';
+  const verificationStatus = 'proof_submitted';
+  const notifTitle = 'Payment Screenshot Submitted — Pending Verification';
   const notifMessage =
     paymentMethod === 'Crypto'
       ? `We received your ${totalAmount} ${currency} payment screenshot via ${cryptoChoice.network}. Our admin team will verify your screenshot and send your approval notification.`
-      : `Your registration (${totalAmount} ${currency}) is queued. Please follow the bank transfer invoice instructions from our race office.`;
+      : `We received your ${totalAmount} ${currency} bank transfer screenshot. Our admin team will verify your transfer and send your approval notification.`;
 
   const referenceCode = `COTFA-2027-${crypto.randomInt(10000, 99999)}`;
 

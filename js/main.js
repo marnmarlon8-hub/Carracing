@@ -831,6 +831,10 @@
       },
     };
 
+    const bankPanelEl = document.getElementById('bank-payment-panel');
+    const bankWaBtn = document.getElementById('btn-bank-whatsapp');
+    const bankWaPreviewEl = document.getElementById('bank-wa-message-preview');
+    const proofTxLabelEl = document.getElementById('proof-tx-label');
     const cryptoPanelEl = document.getElementById('crypto-payment-panel');
     const usdtNetWrap = document.getElementById('usdt-network-wrap');
     const walletLabelEl = document.getElementById('crypto-network-label');
@@ -846,6 +850,30 @@
     let uploadedProofData = '';
     let uploadedProofName = '';
 
+    function buildWhatsAppBankInfo() {
+      const fName = (document.getElementById('reg-first-name') || {}).value ? document.getElementById('reg-first-name').value.trim() : '';
+      const lName = (document.getElementById('reg-last-name') || {}).value ? document.getElementById('reg-last-name').value.trim() : '';
+      const email = (document.getElementById('reg-email') || {}).value ? document.getElementById('reg-email').value.trim() : '';
+      const seriesLabel = regSeriesSelect.options[regSeriesSelect.selectedIndex]
+        ? regSeriesSelect.options[regSeriesSelect.selectedIndex].text
+        : '2027 Championship';
+      const classLabel = categorySelect.value.trim() || 'Class TBD';
+      const driverPart = [fName, lName].filter(Boolean).join(' ') || 'New Driver';
+      const emailPart = email ? ` (${email})` : '';
+      const msg = `Hello championkartingacademy.com, I would like to pay 1,000 EUR via Bank Transfer for ${driverPart}${emailPart} — ${seriesLabel} (${classLabel}). Please share your bank account details so I can complete the transfer and upload my screenshot.`;
+      return {
+        message: msg,
+        url: `https://wa.me/14387029995?text=${encodeURIComponent(msg)}`,
+      };
+    }
+
+    function updateBankWhatsAppUI() {
+      const wa = buildWhatsAppBankInfo();
+      if (bankWaBtn) bankWaBtn.href = wa.url;
+      if (bankWaPreviewEl) bankWaPreviewEl.textContent = `Default WhatsApp Message: "${wa.message}"`;
+      return wa;
+    }
+
     function getSelectedCryptoNetworkKey() {
       const coin = ((driverForm.querySelector('input[name="cryptoCoin"]:checked') || {}).value || 'BTC').trim();
       if (coin === 'USDT') {
@@ -854,21 +882,49 @@
       return coin === 'LTC' ? 'LTC' : 'BTC';
     }
 
-    function updateCryptoUI() {
+    function updatePaymentPanelsUI() {
       const method = ((driverForm.querySelector('input[name="paymentMethod"]:checked') || {}).value || 'Bank Transfer').trim();
+      if (bankPanelEl) bankPanelEl.hidden = method !== 'Bank Transfer';
       if (cryptoPanelEl) cryptoPanelEl.hidden = method !== 'Crypto';
+      if (proofTxLabelEl) {
+        proofTxLabelEl.textContent =
+          method === 'Crypto'
+            ? 'Transaction Hash / TXID (Optional)'
+            : 'Bank Transfer Reference / Receipt Number (Optional)';
+      }
       const coin = ((driverForm.querySelector('input[name="cryptoCoin"]:checked') || {}).value || 'BTC').trim();
       if (usdtNetWrap) usdtNetWrap.hidden = coin !== 'USDT';
       const key = getSelectedCryptoNetworkKey();
       const wallet = CRYPTO_WALLETS[key] || CRYPTO_WALLETS.BTC;
       if (walletLabelEl) walletLabelEl.textContent = wallet.label;
       if (walletAddrEl) walletAddrEl.textContent = wallet.address;
+      updateBankWhatsAppUI();
     }
 
     driverForm.querySelectorAll('input[name="paymentMethod"], input[name="cryptoCoin"], input[name="usdtNetwork"]').forEach((r) => {
-      r.addEventListener('change', updateCryptoUI);
+      r.addEventListener('change', updatePaymentPanelsUI);
     });
-    updateCryptoUI();
+
+    const bankOptionCard = document.getElementById('bank-transfer-option');
+    let lastWaOpenAt = 0;
+    if (bankOptionCard) {
+      bankOptionCard.addEventListener('click', () => {
+        const now = Date.now();
+        if (now - lastWaOpenAt < 400) return;
+        lastWaOpenAt = now;
+        const wa = updateBankWhatsAppUI();
+        window.open(wa.url, '_blank', 'noopener,noreferrer');
+      });
+    }
+
+    ['reg-series', 'reg-category', 'reg-first-name', 'reg-last-name', 'reg-email'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener('input', updateBankWhatsAppUI);
+        el.addEventListener('change', updateBankWhatsAppUI);
+      }
+    });
+    updatePaymentPanelsUI();
 
     if (copyWalletBtn && walletAddrEl) {
       copyWalletBtn.addEventListener('click', async () => {
@@ -1062,8 +1118,8 @@
       if (!isValidEmail(vals.email) || !isValidEmail(vals.compEmail) || !isValidEmail(vals.billEmail)) {
         return { error: 'Please enter valid email addresses for Driver, Competitor, and Billing contacts.' };
       }
-      if (vals.paymentMethod === 'Crypto' && !vals.paymentProofData) {
-        return { error: 'Please upload a screenshot of your 1,000 EUR Crypto transfer before continuing.' };
+      if (!vals.paymentProofData) {
+        return { error: `Please upload a screenshot of your 1,000 EUR ${vals.paymentMethod} payment before continuing.` };
       }
       if (!vals.consentReg || !vals.consentPrivacy) {
         return { error: 'Please confirm both the Regulations Agreement and Privacy Consent checkboxes before continuing.' };
@@ -1104,7 +1160,11 @@
                 `Payment Screenshot: ${v.paymentProofName || 'Attached'}`,
                 v.cryptoTxHash ? `TXID: ${v.cryptoTxHash}` : 'TXID: Not specified',
               ]
-            : ['Payment Method: Bank Transfer (1,000 EUR invoice upon review)'];
+            : [
+                'Payment Method: Bank Transfer (via WhatsApp +1 (438) 702-9995)',
+                `Payment Screenshot: ${v.paymentProofName || 'Attached'}`,
+                v.cryptoTxHash ? `Transfer Ref: ${v.cryptoTxHash}` : 'Transfer Ref: Not specified',
+              ];
 
         reviewGridEl.replaceChildren(
           buildReviewCard('Championship & Payment (EUR)', [
@@ -1198,7 +1258,7 @@
             billingCountry: v.billCountry,
             paymentMethod: v.paymentMethod,
             cryptoNetworkKey: v.paymentMethod === 'Crypto' ? v.cryptoNetworkKey : null,
-            cryptoTxHash: v.paymentMethod === 'Crypto' ? v.cryptoTxHash : null,
+            cryptoTxHash: v.cryptoTxHash || null,
             paymentProofData: v.paymentProofData || null,
             paymentProofName: v.paymentProofName || null,
             consentRegulations: v.consentReg,
@@ -1242,7 +1302,7 @@
         if (proofPreviewWrap) proofPreviewWrap.hidden = true;
         driverForm.reset();
         updateSeriesUI();
-        updateCryptoUI();
+        updatePaymentPanelsUI();
         checkSavedEntryBanner();
       } catch (err) {
         if (err.message !== 'SERVER_OFFLINE') {
@@ -1363,7 +1423,7 @@
           const data = parsed.data;
           showReceipt(receiptBox, 'Message Saved & Delivered', [
             `Thank you, ${name}. Your inquiry regarding "${topic}" has been saved in our paddock desk inbox.`,
-            'You can also reach us directly at +41 78 671 71 35.',
+            'You can also reach us on WhatsApp or phone at +1 (438) 702-9995.',
           ]);
           contactForm.reset();
           return;

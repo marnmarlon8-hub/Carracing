@@ -142,6 +142,25 @@
               <button type="button" class="btn-outline" id="btn-close-entry-detail">Close</button>
             </div>
             <div id="entry-detail-info" class="detail-grid"></div>
+            <div id="entry-payment-review" class="payment-review-box" hidden>
+              <div class="payment-review-meta">
+                <h4>Payment Verification &amp; Screenshot Review</h4>
+                <p id="entry-payment-summary"></p>
+                <div class="field" style="margin-top: 10px;">
+                  <label for="edit-decision-note">Notification Message to Client (Approval note or Rejection reason)</label>
+                  <input id="edit-decision-note" type="text" maxlength="400" placeholder="Optional custom confirmation note or clear rejection reason">
+                </div>
+                <div class="decision-actions">
+                  <button type="button" class="btn-approve" id="btn-approve-entry">Approve Payment &amp; Entry</button>
+                  <button type="button" class="btn-danger" id="btn-reject-entry">Reject Payment</button>
+                </div>
+                <p class="muted-note" id="entry-decision-status" style="margin-top: 8px;"></p>
+              </div>
+              <div class="payment-review-proof" id="entry-proof-wrap">
+                <p class="muted-note" id="entry-proof-empty">No payment screenshot uploaded.</p>
+                <img id="entry-proof-img" alt="Client payment screenshot" hidden>
+              </div>
+            </div>
             <form id="entry-update-form" class="inline-form">
               <input type="hidden" id="edit-entry-id">
               <div class="field">

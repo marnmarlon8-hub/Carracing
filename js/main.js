@@ -496,6 +496,7 @@
   const regTabs = Array.from(document.querySelectorAll('[data-reg-tab]'));
   const regPanelDriver = document.getElementById('reg-panel-driver');
   const regPanelMedia = document.getElementById('reg-panel-media');
+  const regPanelStatus = document.getElementById('reg-panel-status');
   const regSeriesSelect = document.getElementById('reg-series');
   const medSeriesSelect = document.getElementById('med-series');
 
@@ -505,10 +506,9 @@
       t.classList.toggle('active', isActive);
       t.setAttribute('aria-selected', String(isActive));
     });
-    if (regPanelDriver && regPanelMedia) {
-      regPanelDriver.hidden = tabName !== 'driver';
-      regPanelMedia.hidden = tabName !== 'media';
-    }
+    if (regPanelDriver) regPanelDriver.hidden = tabName !== 'driver';
+    if (regPanelMedia) regPanelMedia.hidden = tabName !== 'media';
+    if (regPanelStatus) regPanelStatus.hidden = tabName !== 'status';
   }
 
   if (regTabs.length) {
@@ -525,6 +525,8 @@
       if (medSeriesSelect && (seriesParam === 'cotfa' || seriesParam === 'cotfa-uk')) {
         medSeriesSelect.value = seriesParam;
       }
+    } else if (tabParam === 'status' || window.location.hash === '#entry-status') {
+      switchRegTab('status');
     } else if (regSeriesSelect && ['international', 'british', 'macau', 'dyd'].includes(seriesParam || '')) {
       regSeriesSelect.value = seriesParam;
     }
@@ -593,12 +595,12 @@
     },
     british: {
       pageTitle: 'Champions of the Future Academy Program UK 2027',
-      pageSubtitle: 'Pre-registration for the 3 rounds of the 2027 British Championship (COTFA UK).',
+      pageSubtitle: 'Pre-registration for the 3 rounds of the 2027 British Championship (COTFA UK • EUR).',
       noticeTitle: '2027 British Series — Pre-Registration Rules',
-      noticeText: 'Limited to 36 drivers per class (waitlist if full). Whole-series registration closes 31 January 2027 at 23:59 CET. Drivers entering all 3 UK events in advance receive a free standard COTFA Freem race suit. Non-refundable 1,000 GBP deposit is deducted from Round 3.',
-      scopeText: 'Includes entry into the 3 rounds of the 2027 British Series, complete chassis, practice and race tyres, trolley, and awning space. Per-round cost: Mini 60 (2,900 GBP), OK-N Junior/Senior (3,400 GBP).',
+      noticeText: 'Limited to 36 drivers per class (waitlist if full). Whole-series registration closes 31 January 2027 at 23:59 CET. Drivers entering all 3 UK events in advance receive a free standard COTFA Freem race suit. Non-refundable 1,000 EUR registration payment is deducted from Round 3.',
+      scopeText: 'Includes entry into the 3 rounds of the 2027 British Series, complete chassis, practice and race tyres, trolley, and awning space. All fees are billed in EUR (1,000 EUR registration payment due now).',
       limitLabel: '36 drivers per class',
-      currency: 'GBP',
+      currency: 'EUR',
       deposit: 1000,
       showPlan: false,
       licenseTypes: [
@@ -609,9 +611,9 @@
         'National License - Not issued by Motorsport UK',
       ],
       fees: {
-        'Mini 60': { advance: 8700, round: 2900, label: '3-Round UK Season (2,900 GBP / round)' },
-        'OK-N Junior': { advance: 10200, round: 3400, label: '3-Round UK Season (3,400 GBP / round)' },
-        'OK-N Senior': { advance: 10200, round: 3400, label: '3-Round UK Season (3,400 GBP / round)' },
+        'Mini 60': { advance: 8700, round: 2900, label: '3-Round UK Season (2,900 EUR / round)' },
+        'OK-N Junior': { advance: 10200, round: 3400, label: '3-Round UK Season (3,400 EUR / round)' },
+        'OK-N Senior': { advance: 10200, round: 3400, label: '3-Round UK Season (3,400 EUR / round)' },
       },
       discountRate: 0,
       capacityWarningClass: '',
@@ -620,11 +622,11 @@
       pageTitle: 'Champions of the Future Academy Program Macau 2027',
       pageSubtitle: '15–17 January 2027 • Macau Coloane Karting Circuit Season Opener.',
       noticeTitle: 'Macau Coloane 2027 — Grid Capacity & Invoice Notice',
-      noticeText: '24 places available per class. Entries are confirmed upon receipt of invoice payment within 3 days of issue. If a class reaches capacity, new applicants are placed on the priority waiting list and contacted immediately.',
-      scopeText: 'Payment covers the official Macau event entry fee and includes complete chassis, 3 sets of slick tyres, trolley, and awning space per sporting regulations.',
+      noticeText: '24 places available per class. Registration fee due is 1,000 EUR via Bank Transfer or Crypto. Entries are confirmed upon verification and approval by our race office.',
+      scopeText: '1,000 EUR registration fee reserves your Macau Coloane grid slot and full material allocation per sporting regulations.',
       limitLabel: '24 drivers per class',
       currency: 'EUR',
-      deposit: 0,
+      deposit: 1000,
       showPlan: false,
       licenseTypes: ['Grade G', 'Grade F', 'Grade E', 'National'],
       fees: {
@@ -767,38 +769,36 @@
         }
       }
 
-      // Sidebar & Fee Calculation
+      const registrationFee = Number(cfg.deposit) > 0 ? Number(cfg.deposit) : 1000;
       if (sideSeriesEl) sideSeriesEl.textContent = regSeriesSelect.options[regSeriesSelect.selectedIndex].text;
       if (sideClassEl) sideClassEl.textContent = selectedClass || 'Not selected yet';
-      if (sideDepositEl) sideDepositEl.textContent = cfg.deposit > 0 ? formatMoney(cfg.deposit, cfg.currency) : 'Invoiced upon confirmation';
+      if (sideDepositEl) sideDepositEl.textContent = formatMoney(registrationFee, 'EUR');
       if (sideLimitEl) sideLimitEl.textContent = cfg.limitLabel;
 
+      feeDepositEl.textContent = formatMoney(registrationFee, 'EUR');
       if (!selectedClass || !cfg.fees[selectedClass]) {
-        feeDepositEl.textContent = '-- select a class --';
         feePkgLabelEl.textContent = 'Championship / Season Package';
         feePkgValEl.textContent = '-- select a class --';
         feeDiscountRow.hidden = true;
-        feeTotalEl.textContent = '-- select a class --';
+        feeTotalEl.textContent = formatMoney(registrationFee, 'EUR');
         return;
       }
 
       const feeInfo = cfg.fees[selectedClass];
       const baseAmount = cfg.showPlan && plan === 'round' ? feeInfo.round : feeInfo.advance;
       const discountAmt = Math.round(baseAmount * cfg.discountRate);
-      const finalTotal = baseAmount - discountAmt;
 
-      feeDepositEl.textContent = cfg.deposit > 0 ? formatMoney(cfg.deposit, cfg.currency) : 'Included in Event Invoice';
       feePkgLabelEl.textContent = feeInfo.label;
-      feePkgValEl.textContent = formatMoney(baseAmount, cfg.currency);
+      feePkgValEl.textContent = formatMoney(baseAmount, 'EUR');
 
       if (discountAmt > 0) {
         feeDiscountRow.hidden = false;
-        feeDiscountVal.textContent = `- ${formatMoney(discountAmt, cfg.currency)}`;
+        feeDiscountVal.textContent = `- ${formatMoney(discountAmt, 'EUR')}`;
       } else {
         feeDiscountRow.hidden = true;
       }
 
-      feeTotalEl.textContent = formatMoney(finalTotal, cfg.currency);
+      feeTotalEl.textContent = formatMoney(registrationFee, 'EUR');
     }
 
     regSeriesSelect.addEventListener('change', updateSeriesUI);
@@ -806,6 +806,175 @@
     if (planSelect) planSelect.addEventListener('change', updateSeriesUI);
     refreshRegistrationUI = updateSeriesUI;
     updateSeriesUI();
+
+    /* Crypto Payment Wallets, Copy Button & Screenshot Proof Compression */
+    const CRYPTO_WALLETS = {
+      BTC: {
+        label: 'Bitcoin (BTC) Wallet Address',
+        network: 'Bitcoin',
+        address: 'bc1q7dvkazyee6nxvfprpdzlewy38w7spr80lkdy7r',
+      },
+      LTC: {
+        label: 'Litecoin (LTC) Wallet Address',
+        network: 'Litecoin',
+        address: 'LamtCK92gLNQhBF7ykW9tvnd42JpAiMqoQ',
+      },
+      'USDT-ERC20': {
+        label: 'USDT Ethereum (ERC-20) Wallet Address',
+        network: 'USDT (Ethereum ERC-20)',
+        address: '0x52A8B045887a5CaDb603Cf4047AA5f8BbeD0a8e5',
+      },
+      'USDT-TRC20': {
+        label: 'USDT Tron (TRC-20) Wallet Address',
+        network: 'USDT (Tron TRC-20)',
+        address: 'TAASG6fpin4DhNpAoJZNVad3KmsoqKHW1P',
+      },
+    };
+
+    const cryptoPanelEl = document.getElementById('crypto-payment-panel');
+    const usdtNetWrap = document.getElementById('usdt-network-wrap');
+    const walletLabelEl = document.getElementById('crypto-network-label');
+    const walletAddrEl = document.getElementById('crypto-wallet-address');
+    const copyWalletBtn = document.getElementById('btn-copy-wallet');
+    const copyStatusEl = document.getElementById('crypto-copy-status');
+    const proofFileInput = document.getElementById('crypto-proof-file');
+    const proofStatusEl = document.getElementById('crypto-proof-status');
+    const proofPreviewWrap = document.getElementById('crypto-proof-preview-wrap');
+    const proofPreviewImg = document.getElementById('crypto-proof-preview');
+    const btnClearProof = document.getElementById('btn-clear-proof');
+
+    let uploadedProofData = '';
+    let uploadedProofName = '';
+
+    function getSelectedCryptoNetworkKey() {
+      const coin = ((driverForm.querySelector('input[name="cryptoCoin"]:checked') || {}).value || 'BTC').trim();
+      if (coin === 'USDT') {
+        return ((driverForm.querySelector('input[name="usdtNetwork"]:checked') || {}).value || 'USDT-ERC20').trim();
+      }
+      return coin === 'LTC' ? 'LTC' : 'BTC';
+    }
+
+    function updateCryptoUI() {
+      const method = ((driverForm.querySelector('input[name="paymentMethod"]:checked') || {}).value || 'Bank Transfer').trim();
+      if (cryptoPanelEl) cryptoPanelEl.hidden = method !== 'Crypto';
+      const coin = ((driverForm.querySelector('input[name="cryptoCoin"]:checked') || {}).value || 'BTC').trim();
+      if (usdtNetWrap) usdtNetWrap.hidden = coin !== 'USDT';
+      const key = getSelectedCryptoNetworkKey();
+      const wallet = CRYPTO_WALLETS[key] || CRYPTO_WALLETS.BTC;
+      if (walletLabelEl) walletLabelEl.textContent = wallet.label;
+      if (walletAddrEl) walletAddrEl.textContent = wallet.address;
+    }
+
+    driverForm.querySelectorAll('input[name="paymentMethod"], input[name="cryptoCoin"], input[name="usdtNetwork"]').forEach((r) => {
+      r.addEventListener('change', updateCryptoUI);
+    });
+    updateCryptoUI();
+
+    if (copyWalletBtn && walletAddrEl) {
+      copyWalletBtn.addEventListener('click', async () => {
+        const addr = walletAddrEl.textContent.trim();
+        let copied = false;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          try {
+            await navigator.clipboard.writeText(addr);
+            copied = true;
+          } catch {
+            copied = false;
+          }
+        }
+        if (!copied) {
+          const ta = document.createElement('textarea');
+          ta.value = addr;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          copied = document.execCommand('copy');
+          document.body.removeChild(ta);
+        }
+        if (copied) {
+          copyWalletBtn.textContent = 'Copied!';
+          copyWalletBtn.classList.add('is-copied');
+          if (copyStatusEl) copyStatusEl.textContent = `Copied ${addr} to clipboard. Send 1,000 EUR equivalent and upload your screenshot below.`;
+          setTimeout(() => {
+            copyWalletBtn.textContent = 'Copy Address';
+            copyWalletBtn.classList.remove('is-copied');
+          }, 2200);
+        }
+      });
+    }
+
+    function compressImageToDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Could not read file.'));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('Invalid image file.'));
+          img.onload = () => {
+            const maxDim = 1280;
+            let w = img.width;
+            let h = img.height;
+            if (w > maxDim || h > maxDim) {
+              const ratio = Math.min(maxDim / w, maxDim / h);
+              w = Math.round(w * ratio);
+              h = Math.round(h * ratio);
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            let outUrl = canvas.toDataURL('image/jpeg', 0.84);
+            if (outUrl.length > 1600000) {
+              outUrl = canvas.toDataURL('image/jpeg', 0.68);
+            }
+            resolve(outUrl);
+          };
+          img.src = String(reader.result || '');
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    if (proofFileInput) {
+      proofFileInput.addEventListener('change', async () => {
+        const file = proofFileInput.files && proofFileInput.files[0];
+        if (!file) return;
+        if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+          errBox.textContent = 'Please select a valid screenshot image (PNG, JPG, or WEBP).';
+          errBox.hidden = false;
+          proofFileInput.value = '';
+          return;
+        }
+        errBox.hidden = true;
+        if (proofStatusEl) proofStatusEl.textContent = 'Processing screenshot...';
+        try {
+          const compressed = await compressImageToDataUrl(file);
+          uploadedProofData = compressed;
+          uploadedProofName = file.name.slice(0, 100);
+          if (proofStatusEl) proofStatusEl.textContent = `Attached: ${uploadedProofName}`;
+          if (proofPreviewImg) proofPreviewImg.src = compressed;
+          if (proofPreviewWrap) proofPreviewWrap.hidden = false;
+        } catch {
+          uploadedProofData = '';
+          uploadedProofName = '';
+          if (proofStatusEl) proofStatusEl.textContent = 'Could not read image file.';
+        }
+      });
+    }
+
+    if (btnClearProof) {
+      btnClearProof.addEventListener('click', () => {
+        uploadedProofData = '';
+        uploadedProofName = '';
+        if (proofFileInput) proofFileInput.value = '';
+        if (proofStatusEl) proofStatusEl.textContent = 'No screenshot uploaded yet.';
+        if (proofPreviewWrap) proofPreviewWrap.hidden = true;
+        if (proofPreviewImg) proofPreviewImg.removeAttribute('src');
+      });
+    }
 
     // Helper: Copy Driver -> Competitor
     const copyDriverBtn = document.getElementById('copy-driver-to-competitor');
@@ -868,6 +1037,12 @@
         billCity: document.getElementById('bill-city').value.trim(),
         billCountry: document.getElementById('bill-country').value.trim(),
         paymentMethod: (driverForm.querySelector('input[name="paymentMethod"]:checked') || {}).value || 'Bank Transfer',
+        cryptoNetworkKey: getSelectedCryptoNetworkKey(),
+        cryptoNetworkLabel: (CRYPTO_WALLETS[getSelectedCryptoNetworkKey()] || CRYPTO_WALLETS.BTC).network,
+        cryptoWalletAddress: (CRYPTO_WALLETS[getSelectedCryptoNetworkKey()] || CRYPTO_WALLETS.BTC).address,
+        cryptoTxHash: (document.getElementById('crypto-tx-hash') || {}).value ? document.getElementById('crypto-tx-hash').value.trim() : '',
+        paymentProofData: uploadedProofData,
+        paymentProofName: uploadedProofName,
         totalText: feeTotalEl.textContent,
         depositText: feeDepositEl.textContent,
         consentReg: document.getElementById('consent-regulations').checked,
@@ -886,6 +1061,9 @@
       }
       if (!isValidEmail(vals.email) || !isValidEmail(vals.compEmail) || !isValidEmail(vals.billEmail)) {
         return { error: 'Please enter valid email addresses for Driver, Competitor, and Billing contacts.' };
+      }
+      if (vals.paymentMethod === 'Crypto' && !vals.paymentProofData) {
+        return { error: 'Please upload a screenshot of your 1,000 EUR Crypto transfer before continuing.' };
       }
       if (!vals.consentReg || !vals.consentPrivacy) {
         return { error: 'Please confirm both the Regulations Agreement and Privacy Consent checkboxes before continuing.' };
@@ -918,13 +1096,22 @@
           return;
         }
         const v = result.vals;
+        const paymentSummary =
+          v.paymentMethod === 'Crypto'
+            ? [
+                `Payment Method: Crypto (${v.cryptoNetworkLabel})`,
+                `Wallet Address: ${v.cryptoWalletAddress}`,
+                `Payment Screenshot: ${v.paymentProofName || 'Attached'}`,
+                v.cryptoTxHash ? `TXID: ${v.cryptoTxHash}` : 'TXID: Not specified',
+              ]
+            : ['Payment Method: Bank Transfer (1,000 EUR invoice upon review)'];
+
         reviewGridEl.replaceChildren(
-          buildReviewCard('Championship & Fees', [
+          buildReviewCard('Championship & Payment (EUR)', [
             `Series: ${v.seriesText}`,
             `Class: ${v.category}`,
-            `Deposit: ${v.depositText}`,
-            `Estimated Total: ${v.totalText}`,
-            `Payment Method: ${v.paymentMethod}`,
+            `Registration Price Due: ${v.totalText}`,
+            ...paymentSummary,
           ]),
           buildReviewCard('Driver', [
             `Name: ${v.firstName} ${v.lastName} (${v.gender})`,
@@ -1010,6 +1197,10 @@
             billingCity: v.billCity,
             billingCountry: v.billCountry,
             paymentMethod: v.paymentMethod,
+            cryptoNetworkKey: v.paymentMethod === 'Crypto' ? v.cryptoNetworkKey : null,
+            cryptoTxHash: v.paymentMethod === 'Crypto' ? v.cryptoTxHash : null,
+            paymentProofData: v.paymentProofData || null,
+            paymentProofName: v.paymentProofName || null,
             consentRegulations: v.consentReg,
             consentPrivacy: v.consentPrivacy,
           }),
@@ -1021,22 +1212,38 @@
           return;
         }
         const data = parsed.data;
+        try {
+          localStorage.setItem(
+            'cotfa_last_entry',
+            JSON.stringify({ referenceCode: data.referenceCode, email: v.email })
+          );
+        } catch {
+          // Ignore storage restrictions
+        }
         const statusNote =
           data.entryStatus === 'waitlist'
             ? 'Status: Priority Waitlist (Class at Capacity)'
-            : 'Status: Received — Pending Invoice Confirmation';
-        showReceipt(receiptBox, 'Official Entry Saved to Database', [
+            : 'Status: Received — Pending Admin Review';
+        showReceipt(receiptBox, 'Official Entry & Payment Submitted', [
           `Entry Reference: ${data.referenceCode}`,
           statusNote,
           `Driver: ${v.firstName} ${v.lastName} — ${data.className}`,
           `Championship: ${data.seriesTitle}`,
-          `Payment Method: ${data.paymentMethod} | Deposit: ${data.depositAmount} ${data.currency} | Total: ${data.totalAmount} ${data.currency}`,
-          'Please wait for your official invoice before transferring funds. Quote your Reference ID and Driver Name on payment.',
+          data.cryptoNetwork
+            ? `Payment Method: Crypto (${data.cryptoNetwork}) | Price: ${data.totalAmount} ${data.currency}`
+            : `Payment Method: ${data.paymentMethod} | Price: ${data.totalAmount} ${data.currency}`,
+          data.notificationMessage || 'Track approval & email notifications anytime under the "Entry Status & Notifications" tab above.',
         ]);
         if (step2El) step2El.hidden = true;
         if (step1El) step1El.hidden = false;
+        uploadedProofData = '';
+        uploadedProofName = '';
+        if (proofStatusEl) proofStatusEl.textContent = 'No screenshot uploaded yet.';
+        if (proofPreviewWrap) proofPreviewWrap.hidden = true;
         driverForm.reset();
         updateSeriesUI();
+        updateCryptoUI();
+        checkSavedEntryBanner();
       } catch (err) {
         if (err.message !== 'SERVER_OFFLINE') {
           errBox.textContent = 'Unable to reach the registration server. Please try again.';
@@ -1579,5 +1786,158 @@
     }
   }
 
+  /* ========================================================================
+     9. Client On-Site Notifications & Entry Status Checker
+     ======================================================================== */
+  function renderStatusNotifications(container, data) {
+    if (!container) return;
+    container.replaceChildren();
+
+    const h3 = document.createElement('h3');
+    h3.textContent = `${data.referenceCode} — ${data.driverName}`;
+
+    const summary = document.createElement('p');
+    summary.textContent = `${data.seriesTitle} • ${data.className} • ${data.totalAmount} ${data.currency} (${data.cryptoNetwork || data.paymentMethod}) • Entry Status: ${data.entryStatus.toUpperCase()} • Verification: ${data.paymentVerificationStatus}`;
+    container.append(h3, summary);
+
+    const list = Array.isArray(data.notifications) ? data.notifications : [];
+    if (!list.length && data.notificationTitle) {
+      list.push({
+        notification_type: data.paymentVerificationStatus === 'approved' ? 'approved' : data.paymentVerificationStatus === 'rejected' ? 'rejected' : 'info',
+        title: data.notificationTitle,
+        message: data.notificationMessage || '',
+      });
+    }
+
+    for (const n of list) {
+      const box = document.createElement('div');
+      const t = n.notification_type === 'approved' ? 'is-approved' : n.notification_type === 'rejected' ? 'is-rejected' : '';
+      box.className = `status-notif-item ${t}`.trim();
+      const st = document.createElement('strong');
+      st.textContent = n.title;
+      const mp = document.createElement('p');
+      mp.textContent = n.message;
+      box.append(st, mp);
+      container.appendChild(box);
+    }
+
+    container.hidden = false;
+  }
+
+  function renderTopNotificationBanner(data) {
+    let banner = document.getElementById('site-entry-notification');
+    if (!banner) {
+      const mainEl = document.querySelector('main');
+      if (!mainEl) return;
+      banner = document.createElement('div');
+      banner.id = 'site-entry-notification';
+      banner.className = 'site-notif-banner container';
+      banner.style.marginTop = '16px';
+      mainEl.prepend(banner);
+    }
+
+    banner.classList.remove('is-approved', 'is-rejected');
+    if (data.paymentVerificationStatus === 'approved') banner.classList.add('is-approved');
+    else if (data.paymentVerificationStatus === 'rejected') banner.classList.add('is-rejected');
+
+    const copy = document.createElement('div');
+    const title = document.createElement('strong');
+    title.textContent = data.notificationTitle || `Entry Update (${data.referenceCode})`;
+    const msg = document.createElement('p');
+    msg.textContent = data.notificationMessage || `Status: ${data.entryStatus} (${data.paymentVerificationStatus})`;
+    copy.append(title, msg);
+
+    const actions = document.createElement('div');
+    const link = document.createElement('a');
+    link.className = 'btn-outline';
+    link.href = 'register.html?tab=status';
+    link.textContent = 'View Notifications';
+    actions.appendChild(link);
+
+    banner.replaceChildren(copy, actions);
+    banner.hidden = false;
+  }
+
+  async function checkSavedEntryBanner() {
+    if (!window.location.protocol.startsWith('http')) return;
+    let saved = null;
+    try {
+      const raw = localStorage.getItem('cotfa_last_entry');
+      if (raw) saved = JSON.parse(raw);
+    } catch {
+      saved = null;
+    }
+    if (!saved || !saved.referenceCode || !saved.email) return;
+
+    const refInp = document.getElementById('status-ref-code');
+    const emailInp = document.getElementById('status-driver-email');
+    if (refInp && !refInp.value) refInp.value = saved.referenceCode;
+    if (emailInp && !emailInp.value) emailInp.value = saved.email;
+
+    try {
+      const res = await fetch('/api/public/entry-status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ referenceCode: saved.referenceCode, email: saved.email }),
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      renderTopNotificationBanner(data);
+      const statusCard = document.getElementById('status-result-card');
+      if (statusCard) renderStatusNotifications(statusCard, data);
+    } catch {
+      // Silent fallback
+    }
+  }
+
+  const entryStatusForm = document.getElementById('entry-status-form');
+  if (entryStatusForm) {
+    const stErr = document.getElementById('status-form-error');
+    const stCard = document.getElementById('status-result-card');
+
+    entryStatusForm.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      if (stErr) stErr.hidden = true;
+      if (stCard) stCard.hidden = true;
+      const refCode = document.getElementById('status-ref-code').value.trim().toUpperCase();
+      const email = document.getElementById('status-driver-email').value.trim().toLowerCase();
+      if (!refCode || !isValidEmail(email)) {
+        if (stErr) {
+          stErr.textContent = 'Please enter a valid Entry Reference Code and Driver Email.';
+          stErr.hidden = false;
+        }
+        return;
+      }
+      try {
+        const res = await fetch('/api/public/entry-status', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ referenceCode: refCode, email }),
+        });
+        const parsed = await parseApiResponse(res, 'Could not retrieve entry status.');
+        if (!parsed.ok) {
+          if (stErr) {
+            stErr.textContent = parsed.data.error;
+            stErr.hidden = false;
+          }
+          return;
+        }
+        try {
+          localStorage.setItem('cotfa_last_entry', JSON.stringify({ referenceCode: refCode, email }));
+        } catch {
+          // Ignore storage restrictions
+        }
+        renderStatusNotifications(stCard, parsed.data);
+        renderTopNotificationBanner(parsed.data);
+      } catch {
+        if (stErr) {
+          stErr.textContent = 'Unable to reach status server. Please try again.';
+          stErr.hidden = false;
+        }
+      }
+    });
+  }
+
   hydrateFromDatabase();
+  checkSavedEntryBanner();
 })();

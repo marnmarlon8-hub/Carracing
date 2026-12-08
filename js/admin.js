@@ -153,8 +153,8 @@
      ======================================================================== */
   function badgeClassForStatus(status) {
     if (status === 'confirmed' || status === 'paid_full' || status === 'approved' || status === 'resolved') return 'badge badge-ok';
-    if (status === 'waitlist' || status === 'sent' || status === 'deposit_paid' || status === 'in_progress') return 'badge badge-warn';
-    if (status === 'cancelled' || status === 'declined') return 'badge badge-bad';
+    if (status === 'waitlist' || status === 'sent' || status === 'deposit_paid' || status === 'in_progress' || status === 'proof_submitted') return 'badge badge-warn';
+    if (status === 'cancelled' || status === 'declined' || status === 'rejected') return 'badge badge-bad';
     return 'badge badge-info';
   }
 
@@ -169,7 +169,7 @@
       if (seriesFilter !== 'all' && e.series_slug !== seriesFilter) return false;
       if (statusFilter !== 'all' && e.entry_status !== statusFilter) return false;
       if (q) {
-        const hay = `${e.reference_code} ${e.first_name} ${e.last_name} ${e.driver_email} ${e.competitor_name}`.toLowerCase();
+        const hay = `${e.reference_code} ${e.first_name} ${e.last_name} ${e.driver_email} ${e.competitor_name} ${e.crypto_network || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -190,7 +190,9 @@
       tdSeries.textContent = `${e.series_slug.toUpperCase()} • ${e.class_name}`;
 
       const tdPay = document.createElement('td');
-      tdPay.textContent = `${e.total_amount} ${e.currency} (${e.payment_method})`;
+      tdPay.textContent = e.crypto_network
+        ? `${e.total_amount} ${e.currency} (Crypto • ${e.crypto_network})`
+        : `${e.total_amount} ${e.currency} (${e.payment_method})`;
 
       const tdStatus = document.createElement('td');
       const stBadge = document.createElement('span');
@@ -200,15 +202,16 @@
 
       const tdInv = document.createElement('td');
       const invBadge = document.createElement('span');
-      invBadge.className = badgeClassForStatus(e.invoice_status);
-      invBadge.textContent = e.invoice_status;
+      const verifyText = e.payment_verification_status || e.invoice_status;
+      invBadge.className = badgeClassForStatus(verifyText);
+      invBadge.textContent = verifyText;
       tdInv.appendChild(invBadge);
 
       const tdAct = document.createElement('td');
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'btn-outline';
-      btn.textContent = 'Manage';
+      btn.textContent = e.payment_verification_status === 'proof_submitted' ? 'Review Proof' : 'Manage';
       btn.addEventListener('click', () => openEntryDetail(e));
       tdAct.appendChild(btn);
 
@@ -231,7 +234,42 @@
     return box;
   }
 
-  function openEntryDetail(e) {
+  function renderPaymentReviewSection(entry) {
+    const reviewBox = document.getElementById('entry-payment-review');
+    const summaryEl = document.getElementById('entry-payment-summary');
+    const proofImg = document.getElementById('entry-proof-img');
+    const proofEmpty = document.getElementById('entry-proof-empty');
+    const decisionNote = document.getElementById('edit-decision-note');
+    const decisionStatus = document.getElementById('entry-decision-status');
+
+    if (!reviewBox) return;
+    reviewBox.hidden = false;
+
+    const methodText = entry.crypto_network
+      ? `Crypto (${entry.crypto_network}) • Wallet: ${entry.crypto_wallet || 'N/A'}`
+      : entry.payment_method;
+    const txPart = entry.crypto_tx_hash ? ` | TXID: ${entry.crypto_tx_hash}` : '';
+    summaryEl.textContent = `Amount: ${entry.total_amount} ${entry.currency} | Method: ${methodText}${txPart} | Verification: ${entry.payment_verification_status || 'awaiting_payment'}`;
+
+    decisionNote.value = entry.client_notification_message || '';
+    const emailTxt = entry.email_delivery_status ? ` | Email status: ${entry.email_delivery_status}` : '';
+    decisionStatus.textContent = entry.reviewed_at
+      ? `Last reviewed by ${entry.reviewed_by || 'admin'} (${entry.payment_verification_status})${emailTxt}`
+      : 'Review payment proof below and click Approve or Reject to notify the driver on-site and by email.';
+
+    if (entry.payment_proof_data && String(entry.payment_proof_data).startsWith('data:image/')) {
+      proofImg.src = entry.payment_proof_data;
+      proofImg.hidden = false;
+      proofEmpty.hidden = true;
+    } else {
+      proofImg.removeAttribute('src');
+      proofImg.hidden = true;
+      proofEmpty.hidden = false;
+      proofEmpty.textContent = 'No payment screenshot attached for this entry.';
+    }
+  }
+
+  async function openEntryDetail(e) {
     const card = document.getElementById('entry-detail-card');
     document.getElementById('entry-detail-title').textContent = `Manage Entry — ${e.reference_code}`;
     const info = document.getElementById('entry-detail-info');
@@ -251,7 +289,7 @@
       makeDetailBox('Billing & Consents', [
         `Bill To: ${e.billing_name}`,
         `${e.billing_address}, ${e.billing_zip} ${e.billing_city}, ${e.billing_country}`,
-        `Payment: ${e.payment_method} | Deposit: ${e.deposit_amount} ${e.currency}`,
+        `Payment: ${e.crypto_network || e.payment_method} | Amount: ${e.total_amount} ${e.currency}`,
         `Reg Consent: ${e.consent_regulations ? 'Yes' : 'No'} | Privacy: ${e.consent_privacy ? 'Yes' : 'No'}`,
       ])
     );
@@ -262,9 +300,42 @@
     document.getElementById('edit-invoice-number').value = e.invoice_number || '';
     document.getElementById('edit-driver-code').value = e.driver_code || '';
     document.getElementById('edit-entry-notes').value = e.admin_notes || '';
+    renderPaymentReviewSection(e);
     card.hidden = false;
     card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+    try {
+      const fullData = await apiGet(`/api/admin/entry?id=${encodeURIComponent(e.id)}`);
+      if (fullData && fullData.entry) {
+        renderPaymentReviewSection(fullData.entry);
+      }
+    } catch {
+      // Keep base view if fetch fails
+    }
   }
+
+  async function submitEntryDecision(decision) {
+    const id = document.getElementById('edit-entry-id').value;
+    const reason = document.getElementById('edit-decision-note').value.trim();
+    if (!id) return;
+    try {
+      const res = await apiPost('/api/admin/entries/decision', { id, decision, reason });
+      const emailMsg = res.emailSent
+        ? 'Confirmation email sent'
+        : res.emailStatus === 'not_configured'
+          ? 'On-site notification sent (add RESEND_API_KEY for email delivery)'
+          : `On-site notification sent (email status: ${res.emailStatus})`;
+      showToast(`${decision === 'approve' ? 'Approved' : 'Rejected'} — ${emailMsg}`);
+      await loadOverview();
+      const updated = (state.entries || []).find((x) => x.id === id);
+      if (updated) await openEntryDetail(updated);
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  document.getElementById('btn-approve-entry').addEventListener('click', () => submitEntryDecision('approve'));
+  document.getElementById('btn-reject-entry').addEventListener('click', () => submitEntryDecision('reject'));
 
   document.getElementById('btn-close-entry-detail').addEventListener('click', () => {
     document.getElementById('entry-detail-card').hidden = true;

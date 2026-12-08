@@ -2669,6 +2669,268 @@ button {
   margin-top: 0;
 }
 
+/* Crypto Payment Panel & Client Notifications */
+.crypto-panel {
+  margin-top: 16px;
+  padding: 18px;
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+  border: 1px solid var(--border-strong);
+}
+
+.crypto-panel[hidden],
+.usdt-network-wrap[hidden],
+.proof-preview-wrap[hidden],
+.site-notif-banner[hidden],
+.status-result-card[hidden] {
+  display: none;
+}
+
+.crypto-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.crypto-step-tag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.9px;
+  color: var(--cyan-bright);
+  margin-bottom: 2px;
+}
+
+.crypto-panel-head h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 19px;
+  color: var(--navy);
+}
+
+.crypto-due-pill {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--navy);
+  color: var(--white);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.crypto-sub-label {
+  display: block;
+  margin: 12px 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--navy);
+}
+
+.crypto-coin-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.crypto-coin-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--white);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--navy);
+  cursor: pointer;
+}
+
+.crypto-coin-pill:has(input:checked) {
+  border-color: var(--navy);
+  background: #e0f2fe;
+}
+
+.wallet-copy-box {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--navy-deep);
+  color: var(--white);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+}
+
+.wallet-copy-meta {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.wallet-network-label {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  color: var(--cyan);
+  margin-bottom: 4px;
+}
+
+.wallet-address-code {
+  display: block;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13.5px;
+  word-break: break-all;
+  color: var(--white);
+}
+
+.wallet-copy-btn {
+  flex-shrink: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  padding: 9px 14px;
+  background: var(--cyan-bright);
+  color: var(--navy-deep);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.wallet-copy-btn:hover {
+  background: var(--cyan);
+}
+
+.wallet-copy-btn.is-copied {
+  background: #10b981;
+  color: var(--white);
+}
+
+.wallet-copy-hint {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.proof-upload-box {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border-strong);
+  background: var(--white);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.proof-file-status {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.proof-preview-wrap {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.proof-preview-wrap img {
+  width: 92px;
+  height: 68px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+}
+
+.site-notif-banner {
+  margin: 0 0 20px;
+  padding: 16px 18px;
+  border-radius: var(--radius-md);
+  border: 1px solid #bfdbfe;
+  background: #eff6ff;
+  color: var(--navy-deep);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.site-notif-banner.is-approved {
+  border-color: #a7f3d0;
+  background: #ecfdf5;
+  color: #065f46;
+}
+
+.site-notif-banner.is-rejected {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.site-notif-banner strong {
+  display: block;
+  font-size: 15px;
+  margin-bottom: 4px;
+}
+
+.site-notif-banner p {
+  margin: 0;
+  font-size: 13.5px;
+}
+
+.status-intro-note {
+  margin: 0 0 18px;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.status-result-card {
+  margin-top: 20px;
+  padding: 18px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+  border: 1px solid var(--border-strong);
+}
+
+.status-result-card h3 {
+  margin: 0 0 8px;
+  font-family: var(--font-display);
+  color: var(--navy);
+}
+
+.status-notif-item {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--white);
+  border-left: 4px solid var(--cyan-bright);
+}
+
+.status-notif-item.is-approved {
+  border-left-color: #059669;
+}
+
+.status-notif-item.is-rejected {
+  border-left-color: #dc2626;
+}
+
+.status-notif-item strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 14px;
+  color: var(--navy);
+}
+
+.status-notif-item p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
 /* ==========================================================================
    Responsive Breakpoints
    ========================================================================== */
@@ -2774,7 +3036,10 @@ button {
     grid-template-columns: repeat(2, 1fr);
   }
 
-  .calendar-caption-bar {
+  .calendar-caption-bar,
+  .crypto-panel-head,
+  .wallet-copy-box,
+  .site-notif-banner {
     flex-direction: column;
     align-items: flex-start;
   }

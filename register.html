@@ -105,7 +105,10 @@
         <div class="subpage-tabs" role="tablist" aria-label="Registration type">
           <button type="button" class="subpage-tab active" data-reg-tab="driver" role="tab" aria-selected="true">Driver Championship Entry</button>
           <button type="button" class="subpage-tab" data-reg-tab="media" role="tab" aria-selected="false">Media Accreditation</button>
+          <button type="button" class="subpage-tab" data-reg-tab="status" role="tab" aria-selected="false">Entry Status &amp; Notifications</button>
         </div>
+
+        <div id="site-entry-notification" class="site-notif-banner" hidden></div>
 
         <!-- Driver Registration Panel -->
         <div id="reg-panel-driver" class="form-shell">
@@ -130,9 +133,9 @@
                       <label for="reg-series">Championship / Event *</label>
                       <select id="reg-series" name="series" required>
                         <option value="international">2027 International Series (5 Rounds • EUR)</option>
-                        <option value="british">2027 British Series — COTFA UK (3 Rounds • GBP)</option>
+                        <option value="british">2027 British Series — COTFA UK (3 Rounds • EUR)</option>
                         <option value="macau">Macau Coloane Karting Circuit (15–17 Jan 2027 • EUR)</option>
-                        <option value="dyd">F1 Academy Discover Your Drive Selection Entry (30% Discount)</option>
+                        <option value="dyd">F1 Academy Discover Your Drive Selection Entry (EUR)</option>
                       </select>
                     </div>
 
@@ -337,46 +340,112 @@
 
                   <div class="fee-breakdown-box" id="fee-breakdown-box">
                     <div class="fee-row">
-                      <span>Registration Deposit (Due upon Invoice)</span>
-                      <strong id="fee-deposit-val">-- select a class --</strong>
+                      <span>Registration Price (Due Now)</span>
+                      <strong id="fee-deposit-val">1,000 EUR</strong>
                     </div>
                     <div class="fee-row">
-                      <span id="fee-package-label">Championship / Season Package</span>
+                      <span id="fee-package-label">Championship Season Package Reference</span>
                       <strong id="fee-package-val">-- select a class --</strong>
                     </div>
                     <div class="fee-row" id="fee-discount-row" hidden>
                       <span>Discover Your Drive Selection Discount (30%)</span>
-                      <strong id="fee-discount-val">- 0</strong>
+                      <strong id="fee-discount-val">- 0 EUR</strong>
                     </div>
                     <div class="fee-row fee-row-total">
-                      <span>Estimated Total</span>
-                      <strong id="fee-total-val">-- select a class --</strong>
+                      <span>Total Payable for Registration</span>
+                      <strong id="fee-total-val">1,000 EUR</strong>
                     </div>
                   </div>
 
                   <div class="scope-box">
                     <h3>Scope of Supply &amp; Services</h3>
                     <p id="scope-supply-text"></p>
-                    <p class="scope-invoice-note"><strong>Notice:</strong> Please wait until you receive an official invoice from our race office before sending payment.</p>
+                    <p class="scope-invoice-note"><strong>Notice:</strong> All prices are billed in Euro (EUR). Official registration payment is <strong>1,000 EUR</strong> via Bank Transfer or Crypto.</p>
                   </div>
 
                   <div class="payment-method-group">
-                    <span class="payment-label">Method of Payment *</span>
+                    <span class="payment-label">Method of Payment (1,000 EUR) *</span>
                     <div class="payment-options">
                       <label class="payment-option-card">
                         <input type="radio" name="paymentMethod" value="Bank Transfer" checked>
                         <div>
                           <strong>Bank Transfer</strong>
-                          <span>Official invoice with bank transfer details issued after entry confirmation. State invoice number and driver name on transfer.</span>
+                          <span>Pay 1,000 EUR via official bank invoice (IBAN/BIC details issued after review).</span>
                         </div>
                       </label>
                       <label class="payment-option-card">
-                        <input type="radio" name="paymentMethod" value="Pay on Track">
+                        <input type="radio" name="paymentMethod" value="Crypto">
                         <div>
-                          <strong>Pay on Track</strong>
-                          <span>Settle remaining event balance at administrative check-in upon arrival at the circuit.</span>
+                          <strong>Crypto (BTC / LTC / USDT)</strong>
+                          <span>Pay 1,000 EUR in Bitcoin, Litecoin, USDT Ethereum, or USDT Tron and upload proof screenshot.</span>
                         </div>
                       </label>
+                    </div>
+
+                    <div id="crypto-payment-panel" class="crypto-panel" hidden>
+                      <div class="crypto-panel-head">
+                        <div>
+                          <span class="crypto-step-tag">CRYPTO PAYMENT • 1,000 EUR</span>
+                          <h3>Select Cryptocurrency &amp; Upload Payment Screenshot</h3>
+                        </div>
+                        <strong class="crypto-due-pill">Amount Due: 1,000 EUR</strong>
+                      </div>
+
+                      <div class="crypto-coin-tabs" role="radiogroup" aria-label="Cryptocurrency choice">
+                        <label class="crypto-coin-pill">
+                          <input type="radio" name="cryptoCoin" value="BTC" checked>
+                          <span>Bitcoin (BTC)</span>
+                        </label>
+                        <label class="crypto-coin-pill">
+                          <input type="radio" name="cryptoCoin" value="LTC">
+                          <span>Litecoin (LTC)</span>
+                        </label>
+                        <label class="crypto-coin-pill">
+                          <input type="radio" name="cryptoCoin" value="USDT">
+                          <span>USDT (Tether)</span>
+                        </label>
+                      </div>
+
+                      <div id="usdt-network-wrap" class="usdt-network-wrap" hidden>
+                        <span class="crypto-sub-label">Choose USDT Network *</span>
+                        <div class="crypto-coin-tabs" role="radiogroup" aria-label="USDT network">
+                          <label class="crypto-coin-pill">
+                            <input type="radio" name="usdtNetwork" value="USDT-ERC20" checked>
+                            <span>USDT Ethereum (ERC-20)</span>
+                          </label>
+                          <label class="crypto-coin-pill">
+                            <input type="radio" name="usdtNetwork" value="USDT-TRC20">
+                            <span>USDT Tron (TRC-20)</span>
+                          </label>
+                        </div>
+                      </div>
+
+                      <div class="wallet-copy-box">
+                        <div class="wallet-copy-meta">
+                          <span class="wallet-network-label" id="crypto-network-label">Bitcoin (BTC) Wallet Address</span>
+                          <code class="wallet-address-code" id="crypto-wallet-address">bc1q7dvkazyee6nxvfprpdzlewy38w7spr80lkdy7r</code>
+                        </div>
+                        <button type="button" class="wallet-copy-btn" id="btn-copy-wallet">Copy Address</button>
+                      </div>
+                      <p class="wallet-copy-hint" id="crypto-copy-status">Copy the wallet address above, send the equivalent of 1,000 EUR, then attach your payment screenshot below.</p>
+
+                      <div class="form-grid" style="margin-top: 14px;">
+                        <div class="form-field form-field-full">
+                          <label for="crypto-tx-hash">Transaction Hash / TXID (Optional)</label>
+                          <input id="crypto-tx-hash" name="cryptoTxHash" type="text" maxlength="140" placeholder="Paste blockchain transaction ID / hash if available">
+                        </div>
+                        <div class="form-field form-field-full">
+                          <label for="crypto-proof-file">Upload Payment Screenshot * (PNG, JPG or WEBP)</label>
+                          <div class="proof-upload-box">
+                            <input id="crypto-proof-file" type="file" accept="image/png,image/jpeg,image/webp">
+                            <span class="proof-file-status" id="crypto-proof-status">No screenshot uploaded yet.</span>
+                          </div>
+                          <div class="proof-preview-wrap" id="crypto-proof-preview-wrap" hidden>
+                            <img id="crypto-proof-preview" alt="Uploaded payment proof preview">
+                            <button type="button" class="helper-fill-btn" id="btn-clear-proof">Remove Screenshot</button>
+                          </div>
+                        </div>
+                      </div>
                     </div>
                   </div>
 
@@ -424,7 +493,7 @@
             <ul class="summary-list" id="live-sidebar-summary">
               <li><strong>Selected Series:</strong> <span id="side-series">2027 International Series</span></li>
               <li><strong>Selected Class:</strong> <span id="side-class">Not selected yet</span></li>
-              <li><strong>Deposit Due:</strong> <span id="side-deposit">1,000 EUR</span></li>
+              <li><strong>Registration Price:</strong> <span id="side-deposit">1,000 EUR</span></li>
               <li><strong>Grid Limit:</strong> <span id="side-limit">36 drivers per class</span></li>
             </ul>
             <h3 style="margin-top: 20px;">Included Material</h3>
@@ -489,6 +558,38 @@
               <li><strong>Tabard &amp; Briefing:</strong> Mandatory safety briefing prior to trackside access.</li>
               <li><strong>Broadcast Rights:</strong> Live race feeds belong exclusively to Motorsport.tv &amp; series organizers.</li>
               <li><strong>Media Center:</strong> High-speed paddock Wi-Fi, timing monitors, and press releases provided onsite.</li>
+            </ul>
+          </aside>
+        </div>
+
+        <!-- Client Entry Status & Notification Tracker -->
+        <div id="reg-panel-status" class="form-shell" hidden>
+          <div class="form-card">
+            <h2>Check Registration Status &amp; Notifications</h2>
+            <p class="status-intro-note">Enter your entry reference code and driver email to check live payment verification and approval or rejection notifications from our race office.</p>
+            <form id="entry-status-form" novalidate>
+              <div class="form-grid">
+                <div class="form-field">
+                  <label for="status-ref-code">Entry Reference Code *</label>
+                  <input id="status-ref-code" type="text" maxlength="40" placeholder="e.g. COTFA-2027-12345" required>
+                </div>
+                <div class="form-field">
+                  <label for="status-driver-email">Driver Email *</label>
+                  <input id="status-driver-email" type="email" maxlength="120" placeholder="driver@example.com" required>
+                </div>
+              </div>
+              <button type="submit" class="form-submit">Check Live Status &amp; Notifications</button>
+              <div id="status-form-error" class="form-error" hidden></div>
+            </form>
+            <div id="status-result-card" class="status-result-card" hidden></div>
+          </div>
+
+          <aside class="summary-card">
+            <h3>How Verification Works</h3>
+            <ul class="summary-list">
+              <li><strong>1. Submit Proof:</strong> Complete registration and upload your 1,000 EUR Crypto transfer screenshot (or choose Bank Transfer).</li>
+              <li><strong>2. Admin Review:</strong> Our race office verifies your screenshot inside the Admin Dashboard.</li>
+              <li><strong>3. Instant Notification:</strong> You receive an on-site notification here and a confirmation email to your registered email address.</li>
             </ul>
           </aside>
         </div>

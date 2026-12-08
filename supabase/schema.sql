@@ -83,7 +83,19 @@ CREATE TABLE IF NOT EXISTS public.driver_entries (
   billing_zip text NOT NULL,
   billing_city text NOT NULL,
   billing_country text NOT NULL,
-  payment_method text NOT NULL CHECK (payment_method IN ('Bank Transfer', 'Pay on Track')),
+  payment_method text NOT NULL CHECK (payment_method IN ('Bank Transfer', 'Crypto', 'Pay on Track')),
+  crypto_asset text,
+  crypto_network text,
+  crypto_wallet text,
+  crypto_tx_hash text,
+  payment_proof_data text,
+  payment_proof_name text,
+  payment_verification_status text NOT NULL DEFAULT 'awaiting_payment' CHECK (payment_verification_status IN ('awaiting_payment', 'proof_submitted', 'approved', 'rejected')),
+  client_notification_title text,
+  client_notification_message text,
+  email_delivery_status text,
+  reviewed_by text,
+  reviewed_at timestamptz,
   currency text NOT NULL DEFAULT 'EUR',
   deposit_amount integer NOT NULL DEFAULT 0,
   discount_amount integer NOT NULL DEFAULT 0,
@@ -232,6 +244,20 @@ CREATE TABLE IF NOT EXISTS public.admin_audit_logs (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- 13. Client Registration & Payment Notifications (On-Site + Email Log)
+CREATE TABLE IF NOT EXISTS public.entry_notifications (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  entry_id uuid NOT NULL REFERENCES public.driver_entries(id) ON DELETE CASCADE,
+  reference_code text NOT NULL,
+  recipient_email text NOT NULL,
+  notification_type text NOT NULL CHECK (notification_type IN ('approved', 'rejected', 'info')),
+  title text NOT NULL,
+  message text NOT NULL,
+  email_sent boolean NOT NULL DEFAULT false,
+  email_provider text,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
 -- ============================================================================
 -- Enable Row-Level Security (RLS) on ALL Tables
 -- ============================================================================
@@ -249,6 +275,7 @@ ALTER TABLE public.site_settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.admin_users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.admin_sessions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.admin_audit_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.entry_notifications ENABLE ROW LEVEL SECURITY;
 
 -- Public Read-Only Policies (Non-sensitive published catalog/content only)
 DROP POLICY IF EXISTS "public_read_active_series" ON public.championship_series;

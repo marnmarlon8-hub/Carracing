@@ -40,6 +40,30 @@ const IS_PROD = process.env.NODE_ENV === 'production';
 const ALLOWED_METHODS = new Set(['GET', 'POST']);
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 const MAX_BODY_BYTES = 256 * 1024;
+const MAX_REGISTER_BODY_BYTES = 2500 * 1024;
+const MAX_PROOF_BYTES = 1500 * 1024;
+const CRYPTO_WALLETS = {
+  BTC: {
+    asset: 'BTC',
+    network: 'Bitcoin',
+    address: 'bc1q7dvkazyee6nxvfprpdzlewy38w7spr80lkdy7r',
+  },
+  LTC: {
+    asset: 'LTC',
+    network: 'Litecoin',
+    address: 'LamtCK92gLNQhBF7ykW9tvnd42JpAiMqoQ',
+  },
+  'USDT-ERC20': {
+    asset: 'USDT',
+    network: 'USDT (Ethereum ERC-20)',
+    address: '0x52A8B045887a5CaDb603Cf4047AA5f8BbeD0a8e5',
+  },
+  'USDT-TRC20': {
+    asset: 'USDT',
+    network: 'USDT (Tron TRC-20)',
+    address: 'TAASG6fpin4DhNpAoJZNVad3KmsoqKHW1P',
+  },
+};
 const rateBuckets = new Map();
 
 function checkRateLimit(bucketKey, maxHits, windowMs) {
@@ -147,11 +171,11 @@ function getClientIp(req) {
   return (req.socket && req.socket.remoteAddress) || '127.0.0.1';
 }
 
-function readJsonBody(req) {
+function readJsonBody(req, maxBytes = MAX_BODY_BYTES) {
   if (req.body !== undefined) {
     if (Buffer.isBuffer(req.body)) {
       const raw = req.body.toString('utf8');
-      if (raw.length > MAX_BODY_BYTES) return Promise.reject(new Error('PAYLOAD_TOO_LARGE'));
+      if (raw.length > maxBytes) return Promise.reject(new Error('PAYLOAD_TOO_LARGE'));
       try {
         return Promise.resolve(raw ? JSON.parse(raw) : {});
       } catch {
@@ -159,7 +183,7 @@ function readJsonBody(req) {
       }
     }
     if (typeof req.body === 'string') {
-      if (req.body.length > MAX_BODY_BYTES) return Promise.reject(new Error('PAYLOAD_TOO_LARGE'));
+      if (req.body.length > maxBytes) return Promise.reject(new Error('PAYLOAD_TOO_LARGE'));
       try {
         return Promise.resolve(req.body ? JSON.parse(req.body) : {});
       } catch {
@@ -175,7 +199,7 @@ function readJsonBody(req) {
     const chunks = [];
     req.on('data', (chunk) => {
       bytes += chunk.length;
-      if (bytes > MAX_BODY_BYTES) {
+      if (bytes > maxBytes) {
         reject(new Error('PAYLOAD_TOO_LARGE'));
         req.destroy();
         return;
@@ -192,6 +216,84 @@ function readJsonBody(req) {
     });
     req.on('error', () => reject(new Error('READ_ERROR')));
   });
+}
+
+function validateImageDataUrl(dataUrl) {
+  if (typeof dataUrl !== 'string') return null;
+  const match = dataUrl.trim().match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/);
+  if (!match) return null;
+  const subtype = match[1];
+  const b64 = match[2];
+  const buf = Buffer.from(b64, 'base64');
+  if (!buf.length || buf.length > MAX_PROOF_BYTES) return null;
+  if (subtype === 'png' && !(buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47)) {
+    return null;
+  }
+  if (subtype === 'jpeg' && !(buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff)) {
+    return null;
+  }
+  if (
+    subtype === 'webp' &&
+    !(buf.slice(0, 4).toString('ascii') === 'RIFF' && buf.slice(8, 12).toString('ascii') === 'WEBP')
+  ) {
+    return null;
+  }
+  return `data:image/${subtype};base64,${buf.toString('base64')}`;
+}
+
+async function sendNotificationEmail({ to, subject, textBody, htmlBody }) {
+  const resendKey = (process.env.RESEND_API_KEY || '').trim();
+  const brevoKey = (process.env.BREVO_API_KEY || '').trim();
+  const fromEmail = (process.env.EMAIL_FROM || 'COTFA Academy <onboarding@resend.dev>').trim();
+
+  if (resendKey) {
+    try {
+      const res = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${resendKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: fromEmail,
+          to: [to],
+          subject,
+          text: textBody,
+          html: htmlBody,
+        }),
+      });
+      return { sent: res.ok, status: res.ok ? 'sent' : 'failed', provider: 'resend' };
+    } catch {
+      return { sent: false, status: 'failed', provider: 'resend' };
+    }
+  }
+
+  if (brevoKey) {
+    try {
+      const senderEmail = fromEmail.includes('<')
+        ? fromEmail.slice(fromEmail.indexOf('<') + 1, fromEmail.indexOf('>')).trim()
+        : fromEmail;
+      const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: {
+          'api-key': brevoKey,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          sender: { name: 'COTFA Academy', email: senderEmail },
+          to: [{ email: to }],
+          subject,
+          textContent: textBody,
+          htmlContent: htmlBody,
+        }),
+      });
+      return { sent: res.ok, status: res.ok ? 'sent' : 'failed', provider: 'brevo' };
+    } catch {
+      return { sent: false, status: 'failed', provider: 'brevo' };
+    }
+  }
+
+  return { sent: false, status: 'not_configured', provider: null };
 }
 
 /* ==========================================================================
@@ -340,16 +442,43 @@ async function handlePublicRegister(req, res, clientIp) {
   if (!checkRateLimit(`pub_reg:${clientIp}`, 20, 15 * 60 * 1000)) {
     return sendJson(res, 429, { error: 'Too many registration requests. Please try again later.' });
   }
-  const body = await readJsonBody(req);
+  const body = await readJsonBody(req, MAX_REGISTER_BODY_BYTES);
 
   const seriesSlug = cleanStr(body.series, 40);
   const className = cleanStr(body.category, 40);
   const paymentPlan = body.paymentPlan === 'round' ? 'round' : 'advance';
-  const paymentMethod = body.paymentMethod === 'Pay on Track' ? 'Pay on Track' : 'Bank Transfer';
+  const paymentMethod = body.paymentMethod === 'Crypto' ? 'Crypto' : 'Bank Transfer';
 
   const validClasses = ['Mini 60', 'OK-N Junior', 'OK-N Senior'];
   if (!seriesSlug || !validClasses.includes(className)) {
     return sendJson(res, 400, { error: 'Invalid championship series or competition class.' });
+  }
+
+  let cryptoChoice = null;
+  let paymentProofData = null;
+  let paymentProofName = null;
+  const cryptoTxHash = cleanStr(body.cryptoTxHash, 140) || null;
+
+  if (paymentMethod === 'Crypto') {
+    const networkKey = cleanStr(body.cryptoNetworkKey, 30);
+    cryptoChoice = CRYPTO_WALLETS[networkKey] || null;
+    if (!cryptoChoice) {
+      return sendJson(res, 400, {
+        error: 'Please select a valid crypto network (Bitcoin, Litecoin, USDT Ethereum ERC-20, or USDT Tron TRC-20).',
+      });
+    }
+    paymentProofData = validateImageDataUrl(body.paymentProofData);
+    if (!paymentProofData) {
+      return sendJson(res, 400, {
+        error: 'Please upload a valid payment screenshot image (PNG, JPG, or WEBP under 1.5 MB).',
+      });
+    }
+    paymentProofName = cleanStr(body.paymentProofName, 120) || 'payment-proof.png';
+  } else if (body.paymentProofData) {
+    paymentProofData = validateImageDataUrl(body.paymentProofData);
+    if (paymentProofData) {
+      paymentProofName = cleanStr(body.paymentProofName, 120) || 'transfer-receipt.png';
+    }
   }
 
   const seriesRows = await sbFetch(
@@ -384,16 +513,17 @@ async function handlePublicRegister(req, res, clientIp) {
     return sendJson(res, 400, { error: 'Both Regulations Agreement and Privacy Consent must be accepted.' });
   }
 
-  // Server-authoritative fee calculation (never trust client totals)
+  // Server-authoritative 1,000 EUR registration checkout fee
   const feeObj = (seriesCfg.fees_json || {})[className];
   if (!feeObj) {
     return sendJson(res, 400, { error: 'Fee schedule unavailable for selected class.' });
   }
-  const baseAmount = Number(seriesCfg.show_payment_plan && paymentPlan === 'round' ? feeObj.round : feeObj.advance);
+  const currency = 'EUR';
+  const registrationPrice = Number(seriesCfg.deposit_amount) > 0 ? Number(seriesCfg.deposit_amount) : 1000;
   const discountRate = Number(seriesCfg.discount_rate || 0);
-  const discountAmount = Math.round(baseAmount * discountRate);
-  const totalAmount = baseAmount - discountAmount;
-  const depositAmount = Number(seriesCfg.deposit_amount || 0);
+  const discountAmount = 0;
+  const totalAmount = registrationPrice;
+  const depositAmount = registrationPrice;
 
   // Check grid capacity to decide initial status
   const existing = await sbFetch(
@@ -402,12 +532,21 @@ async function handlePublicRegister(req, res, clientIp) {
   const isCapacityWarning = seriesCfg.capacity_warning_class && seriesCfg.capacity_warning_class === className;
   const isFull = existing.length >= Number(seriesCfg.grid_limit || 36) || isCapacityWarning;
   const entryStatus = isFull ? 'waitlist' : 'pending';
+  const verificationStatus = paymentProofData ? 'proof_submitted' : 'awaiting_payment';
+  const notifTitle =
+    paymentMethod === 'Crypto'
+      ? 'Payment Screenshot Submitted — Pending Verification'
+      : 'Registration Received — Awaiting Bank Transfer';
+  const notifMessage =
+    paymentMethod === 'Crypto'
+      ? `We received your ${totalAmount} ${currency} payment screenshot via ${cryptoChoice.network}. Our admin team will verify your screenshot and send your approval notification.`
+      : `Your registration (${totalAmount} ${currency}) is queued. Please follow the bank transfer invoice instructions from our race office.`;
 
   const referenceCode = `COTFA-2027-${crypto.randomInt(10000, 99999)}`;
 
-  await sbFetch('driver_entries', {
+  const inserted = await sbFetch('driver_entries', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+    headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' },
     body: [
       {
         reference_code: referenceCode,
@@ -443,28 +582,113 @@ async function handlePublicRegister(req, res, clientIp) {
         billing_city: cleanStr(body.billingCity, 60),
         billing_country: cleanStr(body.billingCountry, 60),
         payment_method: paymentMethod,
-        currency: seriesCfg.currency,
+        crypto_asset: cryptoChoice ? cryptoChoice.asset : null,
+        crypto_network: cryptoChoice ? cryptoChoice.network : null,
+        crypto_wallet: cryptoChoice ? cryptoChoice.address : null,
+        crypto_tx_hash: cryptoTxHash,
+        payment_proof_data: paymentProofData,
+        payment_proof_name: paymentProofName,
+        payment_verification_status: verificationStatus,
+        client_notification_title: notifTitle,
+        client_notification_message: notifMessage,
+        currency,
         deposit_amount: depositAmount,
         discount_amount: discountAmount,
         total_amount: totalAmount,
         entry_status: entryStatus,
-        invoice_status: 'not_sent',
+        invoice_status: paymentProofData ? 'sent' : 'not_sent',
         consent_regulations: true,
         consent_privacy: true,
       },
     ],
   });
 
+  if (inserted[0] && inserted[0].id) {
+    await sbFetch('entry_notifications', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: [
+        {
+          entry_id: inserted[0].id,
+          reference_code: referenceCode,
+          recipient_email: cleanStr(body.email, 120).toLowerCase(),
+          notification_type: 'info',
+          title: notifTitle,
+          message: notifMessage,
+        },
+      ],
+    });
+  }
+
   return sendJson(res, 201, {
     referenceCode,
     entryStatus,
-    currency: seriesCfg.currency,
+    paymentVerificationStatus: verificationStatus,
+    currency,
     depositAmount,
     discountAmount,
     totalAmount,
+    discountRate,
     seriesTitle: seriesCfg.title,
     className,
     paymentMethod,
+    cryptoNetwork: cryptoChoice ? cryptoChoice.network : null,
+    cryptoWallet: cryptoChoice ? cryptoChoice.address : null,
+    notificationTitle: notifTitle,
+    notificationMessage: notifMessage,
+  });
+}
+
+async function handlePublicEntryStatus(req, res, clientIp) {
+  if (!checkRateLimit(`pub_status:${clientIp}`, 40, 15 * 60 * 1000)) {
+    return sendJson(res, 429, { error: 'Too many status requests. Please try again later.' });
+  }
+  const body = await readJsonBody(req);
+  const referenceCode = cleanStr(body.referenceCode, 40).toUpperCase();
+  const email = cleanStr(body.email, 120).toLowerCase();
+
+  if (!referenceCode || !isValidEmail(email)) {
+    return sendJson(res, 400, { error: 'Enter both your entry reference code and driver email.' });
+  }
+
+  const qs = new URLSearchParams({
+    select:
+      'id,reference_code,series_title,class_name,first_name,last_name,payment_method,crypto_network,total_amount,currency,entry_status,payment_verification_status,client_notification_title,client_notification_message,email_delivery_status,reviewed_at,created_at',
+    reference_code: `eq.${referenceCode}`,
+    driver_email: `eq.${email}`,
+    limit: '1',
+  });
+  const rows = await sbFetch(`driver_entries?${qs.toString()}`);
+  const entry = rows[0];
+  if (!entry) {
+    return sendJson(res, 404, { error: 'No matching registration found for that reference code and email.' });
+  }
+
+  const nQs = new URLSearchParams({
+    select: 'notification_type,title,message,email_sent,created_at',
+    entry_id: `eq.${entry.id}`,
+    order: 'created_at.desc',
+    limit: '10',
+  });
+  const notifications = await sbFetch(`entry_notifications?${nQs.toString()}`);
+
+  return sendJson(res, 200, {
+    referenceCode: entry.reference_code,
+    seriesTitle: entry.series_title,
+    className: entry.class_name,
+    driverName: `${entry.first_name} ${entry.last_name}`,
+    paymentMethod: entry.payment_method,
+    cryptoNetwork: entry.crypto_network,
+    totalAmount: entry.total_amount,
+    currency: entry.currency,
+    entryStatus: entry.entry_status,
+    paymentVerificationStatus: entry.payment_verification_status,
+    notificationTitle: entry.client_notification_title,
+    notificationMessage: entry.client_notification_message,
+    emailDeliveryStatus: entry.email_delivery_status,
+    reviewedAt: entry.reviewed_at,
+    createdAt: entry.created_at,
+    notifications,
   });
 }
 
@@ -600,11 +824,27 @@ async function handleAdminLogout(req, res) {
 }
 
 async function handleAdminOverview(res) {
+  const entryListCols = [
+    'id', 'reference_code', 'series_slug', 'series_title', 'class_name', 'driver_code',
+    'payment_plan', 'first_name', 'last_name', 'license_number', 'license_type',
+    'license_country', 'dob', 'driver_city', 'driver_country', 'driver_phone',
+    'driver_email', 'gender', 'suit_size', 'competitor_name', 'competitor_license',
+    'competitor_rep', 'competitor_city', 'competitor_country', 'competitor_phone',
+    'competitor_email', 'billing_name', 'billing_phone', 'billing_email',
+    'billing_address', 'billing_zip', 'billing_city', 'billing_country',
+    'payment_method', 'crypto_asset', 'crypto_network', 'crypto_wallet',
+    'crypto_tx_hash', 'payment_proof_name', 'payment_verification_status',
+    'client_notification_title', 'client_notification_message', 'email_delivery_status',
+    'reviewed_by', 'reviewed_at', 'currency', 'deposit_amount', 'discount_amount',
+    'total_amount', 'entry_status', 'invoice_status', 'invoice_number', 'admin_notes',
+    'consent_regulations', 'consent_privacy', 'created_at',
+  ].join(',');
+
   const [series, rounds, entries, media, messages, results, news, faqs, videos, gallery, settings, logs] =
     await Promise.all([
       sbFetch('championship_series?order=sort_order.asc'),
       sbFetch('race_rounds?order=sort_order.asc'),
-      sbFetch('driver_entries?order=created_at.desc'),
+      sbFetch(`driver_entries?select=${entryListCols}&order=created_at.desc`),
       sbFetch('media_accreditations?order=created_at.desc'),
       sbFetch('contact_messages?order=created_at.desc'),
       sbFetch('race_results?order=sort_order.asc'),
@@ -742,6 +982,9 @@ async function handleRequest(req, res) {
     if (req.method === 'POST' && pathname === '/api/public/register') {
       return await handlePublicRegister(req, res, clientIp);
     }
+    if (req.method === 'POST' && pathname === '/api/public/entry-status') {
+      return await handlePublicEntryStatus(req, res, clientIp);
+    }
     if (req.method === 'POST' && pathname === '/api/public/media-accreditation') {
       return await handlePublicMediaAccreditation(req, res, clientIp);
     }
@@ -778,6 +1021,13 @@ async function handleRequest(req, res) {
     if (req.method === 'GET' && pathname === '/api/admin/overview') {
       return await handleAdminOverview(res);
     }
+    if (req.method === 'GET' && pathname === '/api/admin/entry') {
+      const id = reqUrl.searchParams.get('id') || '';
+      if (!isValidUuid(id)) return sendJson(res, 400, { error: 'Invalid entry ID.' });
+      const rows = await sbFetch(`driver_entries?id=eq.${encodeURIComponent(id)}&limit=1`);
+      if (!rows[0]) return sendJson(res, 404, { error: 'Entry not found.' });
+      return sendJson(res, 200, { entry: rows[0] });
+    }
 
     // All state-changing admin routes require POST + valid CSRF token
     if (req.method === 'POST') {
@@ -785,6 +1035,88 @@ async function handleRequest(req, res) {
         return sendJson(res, 403, { error: 'Invalid CSRF token.' });
       }
       const body = await readJsonBody(req);
+
+      if (pathname === '/api/admin/entries/decision') {
+        if (!isValidUuid(body.id)) return sendJson(res, 400, { error: 'Invalid entry ID.' });
+        const decision = body.decision === 'approve' ? 'approve' : body.decision === 'reject' ? 'reject' : '';
+        if (!decision) return sendJson(res, 400, { error: 'Decision must be approve or reject.' });
+
+        const rows = await sbFetch(`driver_entries?id=eq.${encodeURIComponent(body.id)}&limit=1`);
+        const entry = rows[0];
+        if (!entry) return sendJson(res, 404, { error: 'Driver entry not found.' });
+
+        const customNote = cleanStr(body.reason, 400);
+        const nowIso = new Date().toISOString();
+        const isApprove = decision === 'approve';
+        const notifTitle = isApprove
+          ? `Registration Approved — ${entry.reference_code}`
+          : `Payment / Registration Rejected — ${entry.reference_code}`;
+        const notifMessage = isApprove
+          ? customNote ||
+            `Good news ${entry.first_name}! Your ${entry.total_amount} ${entry.currency} payment has been verified and your entry into ${entry.series_title} (${entry.class_name}) is officially confirmed.`
+          : customNote ||
+            `We could not verify your payment proof for entry ${entry.reference_code}. Please contact our race office or submit a clearer payment screenshot.`;
+
+        const safeName = `${entry.first_name} ${entry.last_name}`.replace(/[<>&"]/g, '');
+        const safeRef = entry.reference_code.replace(/[<>&"]/g, '');
+        const safeMsg = notifMessage.replace(/[<>&"]/g, '');
+        const emailResult = await sendNotificationEmail({
+          to: entry.driver_email,
+          subject: notifTitle,
+          textBody: `Hello ${entry.first_name} ${entry.last_name},\n\n${notifMessage}\n\nReference: ${entry.reference_code}\nChampionship: ${entry.series_title} (${entry.class_name})\n\nChampions of the Future Academy Program`,
+          htmlBody: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:10px;"><h2 style="color:${isApprove ? '#059669' : '#dc2626'};margin:0 0 12px;">${isApprove ? 'Official Entry &amp; Payment Approved' : 'Payment Verification Rejected'}</h2><p>Hello ${safeName},</p><p>${safeMsg}</p><p><strong>Entry Reference:</strong> ${safeRef}<br><strong>Amount:</strong> ${entry.total_amount} ${entry.currency}</p></div>`,
+        });
+
+        await sbFetch(`driver_entries?id=eq.${encodeURIComponent(entry.id)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: {
+            entry_status: isApprove ? 'confirmed' : 'cancelled',
+            invoice_status: isApprove ? 'paid_full' : 'not_sent',
+            payment_verification_status: isApprove ? 'approved' : 'rejected',
+            client_notification_title: notifTitle,
+            client_notification_message: notifMessage,
+            email_delivery_status: emailResult.status,
+            reviewed_by: auth.user.email,
+            reviewed_at: nowIso,
+            admin_notes: customNote || entry.admin_notes || '',
+          },
+        });
+
+        await sbFetch('entry_notifications', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+          body: [
+            {
+              entry_id: entry.id,
+              reference_code: entry.reference_code,
+              recipient_email: entry.driver_email,
+              notification_type: isApprove ? 'approved' : 'rejected',
+              title: notifTitle,
+              message: notifMessage,
+              email_sent: emailResult.sent,
+              email_provider: emailResult.provider,
+            },
+          ],
+        });
+
+        await logAdminAction(
+          auth.user.email,
+          isApprove ? 'APPROVE' : 'REJECT',
+          'driver_entries',
+          entry.id,
+          `${entry.reference_code} (${isApprove ? 'Approved' : 'Rejected'}; email: ${emailResult.status})`
+        );
+
+        return sendJson(res, 200, {
+          ok: true,
+          decision,
+          emailSent: emailResult.sent,
+          emailStatus: emailResult.status,
+          notificationTitle: notifTitle,
+          notificationMessage: notifMessage,
+        });
+      }
 
       if (pathname === '/api/admin/entries/update') {
         if (!isValidUuid(body.id)) return sendJson(res, 400, { error: 'Invalid entry ID.' });
